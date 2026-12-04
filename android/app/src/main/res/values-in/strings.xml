@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_back">Kembali</string>
+    <string name="common_cancel">Batal</string>
+    <string name="common_save">Simpan</string>
+    <string name="common_refresh">Segarkan</string>
+    <string name="common_delete">Hapus</string>
+    <string name="common_done">Selesai</string>
+    <string name="common_loading">Memuat…</string>
+
+    <string name="language_system">Ikuti sistem</string>
+    <string name="language_english">English</string>
+    <string name="language_indonesian">Bahasa Indonesia</string>
+
+    <!-- Engine state, lower case for use inside a sentence -->
+    <string name="engine_state_running">berjalan</string>
+    <string name="engine_state_preparing">bersiap</string>
+    <string name="engine_state_starting">sedang dimulai</string>
+    <string name="engine_state_unhealthy">bermasalah</string>
+    <string name="engine_state_stopping">sedang berhenti</string>
+    <string name="engine_state_failed">gagal</string>
+    <string name="engine_state_stopped">berhenti</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_section_project">Proyek</string>
+    <string name="settings_project_folder">Folder proyek</string>
+    <string name="settings_all_files">Akses semua file</string>
+    <string name="settings_all_files_granted_hint">Folder di luar aplikasi bisa dipakai sebagai proyek.</string>
+    <string name="settings_all_files_missing_hint">Ketuk untuk memberikan. Diperlukan untuk memakai folder di luar aplikasi.</string>
+    <string name="settings_granted">Diberikan</string>
+    <string name="settings_not_granted">Belum diberikan</string>
+    <string name="settings_section_language">Bahasa</string>
+    <string name="settings_language">Bahasa aplikasi</string>
+    <string name="settings_language_dialog_title">Pilih bahasa</string>
+    <string name="settings_section_provider">Penyedia</string>
+    <string name="settings_provider_title">Hubungkan penyedia</string>
+    <string name="settings_provider_body">Tambahkan kunci API. Tanpa kunci, agen hanya bisa memakai paket gratis opencode.</string>
+    <string name="settings_section_engine">Mesin</string>
+    <string name="settings_diag_title">Diagnostik</string>
+    <string name="settings_diag_body">Mesin %1$s. Log, kredensial, jalur runtime.</string>
+    <string name="settings_section_about">Tentang</string>
+    <string name="settings_about_title">Tentang aplikasi ini</string>
+    <string name="settings_about_body">Alasan dibuat, filosofi, kreator, dan kredit.</string>
+
+    <!-- Tentang aplikasi ini -->
+    <string name="about_title">Tentang</string>
+    <string name="about_app_name">OpenCode Android</string>
+    <string name="about_tagline">Agen coding AI sungguhan, berjalan sepenuhnya di ponselmu.</string>
+    <string name="about_story_title">Mengapa ini dibuat</string>
+    <string name="about_story_body">Agen coding biasanya hidup di laptop atau di balik layanan cloud. OpenCode Android membawa engine upstream yang asli — server TypeScript/Bun yang sama — ke dalam perangkat sebagai proses anak, dibungkus antarmuka Compose native.\n\nAplikasi ini ada supaya satu proyek utuh bisa dibaca, dijalankan, dan diedit dari saku. Kode tetap di foldermu, engine hanya mendengarkan di 127.0.0.1, dan satu-satunya lalu lintas yang keluar hanyalah panggilan ke penyedia model yang kamu pilih. Bukan remote control, bukan WebView, bukan tiruan.</string>
+    <string name="about_philosophy_title">Filosofi</string>
+    <string name="about_principle_local_title">Utamakan lokal</string>
+    <string name="about_principle_local_body">Semua berjalan di perangkat. Engine terikat ke 127.0.0.1, dan proyekmu tidak pernah meninggalkan foldernya kecuali kamu memintanya.</string>
+    <string name="about_principle_real_title">Nyata, bukan simulasi</string>
+    <string name="about_principle_real_body">Ini engine OpenCode yang sebenarnya sebagai proses nyata — bukan WebView atau tampilan chatbot yang berpura-pura menjadi agen.</string>
+    <string name="about_principle_control_title">Kamu tetap memegang kendali</string>
+    <string name="about_principle_control_body">Permintaan izin muncul di dalam chat dan kunci API milikmu. Izinkan sekali, selalu, atau tolak — per tindakan.</string>
+    <string name="about_principle_open_title">Terbuka dan jujur</string>
+    <string name="about_principle_open_body">Dibangun di atas proyek OpenCode open source, dengan git dan ripgrep yang disertakan agar tool agen benar-benar bekerja.</string>
+    <string name="about_creator_title">Kreator</string>
+    <string name="about_creator_role">Kreator &amp; pengelola</string>
+    <string name="about_creator_bio">Alat developer terbaik seharusnya bisa dibawa ke mana saja: ponsel, folder proyek, dan agen yang asli — tanpa perantara. Edisi ini dibangun di atas gagasan itu.</string>
+    <string name="about_section_links">Temukan saya</string>
+    <string name="about_portfolio">Portofolio</string>
+    <string name="about_github">GitHub</string>
+    <string name="about_telegram">Telegram</string>
+    <string name="about_instagram">Instagram</string>
+    <string name="about_gmail">Gmail</string>
+    <string name="about_open_failed">Tidak ada aplikasi di perangkat ini yang bisa membuka tautan itu.</string>
+    <string name="about_credits_title">Kredit</string>
+    <string name="about_credits_body">Engine-nya adalah proyek OpenCode open source karya anomalyco dan para kontributornya, dengan lisensi MIT. Aplikasi ini adalah klien independen dan tidak berafiliasi dengan maupun didukung oleh mereka.</string>
+    <string name="about_version">OpenCode Android %1$s</string>
+
+    <!-- Chat -->
+    <string name="chat_menu">Menu</string>
+    <string name="chat_new_session">Sesi baru</string>
+    <string name="chat_jump_latest">Ke pesan terbaru</string>
+    <string name="chat_working">Sedang bekerja…</string>
+    <string name="chat_status_working">Bekerja</string>
+    <string name="chat_status_ready">Siap</string>
+    <string name="chat_status_preparing">Bersiap</string>
+    <string name="chat_status_starting">Memulai</string>
+    <string name="chat_status_unhealthy">Bermasalah</string>
+    <string name="chat_status_stopping">Menghentikan</string>
+    <string name="chat_status_failed">Gagal</string>
+    <string name="chat_status_stopped">Berhenti</string>
+    <string name="empty_title_ready">Apa yang ingin dikerjakan?</string>
+    <string name="empty_title_starting">Memulai mesin…</string>
+    <string name="empty_starting_body">Mesin lokal sedang dimulai. Ini butuh beberapa detik.</string>
+    <string name="suggestion_structure">Jelaskan struktur proyek ini</string>
+    <string name="suggestion_bug">Cari penyebab sebuah bug</string>
+    <string name="suggestion_review">Tinjau perubahan terbaru</string>
+    <string name="suggestion_tests">Tulis tes untuk sebuah file</string>
+    <string name="drawer_files">File</string>
+    <string name="drawer_project">Proyek</string>
+    <string name="drawer_recent">Terbaru</string>
+    <string name="drawer_no_sessions">Belum ada sesi</string>
+    <string name="drawer_untitled">Tanpa judul</string>
+    <string name="drawer_all_sessions">Semua sesi</string>
+    <string name="composer_not_ready">Mesin belum siap</string>
+    <string name="composer_busy">Agen sedang bekerja…</string>
+    <string name="composer_hint">Tanyakan apa saja tentang proyek ini</string>
+    <string name="composer_send">Kirim</string>
+    <string name="composer_stop">Berhenti</string>
+    <string name="permission_title">Izin diperlukan</string>
+    <string name="permission_allow_once">Izinkan sekali</string>
+    <string name="permission_always">Selalu</string>
+    <string name="permission_reject">Tolak</string>
+    <string name="bubble_thinking">Berpikir…</string>
+    <string name="tool_steps_one">%1$d langkah</string>
+    <string name="tool_steps_other">%1$d langkah</string>
+    <string name="tool_failed">· %1$d gagal</string>
+    <string name="tool_working">· bekerja</string>
+    <string name="tool_input">Masukan</string>
+    <string name="tool_output">Keluaran</string>
+    <string name="tool_error">Galat</string>
+    <string name="code_label">kode</string>
+    <string name="code_download">Unduh</string>
+    <string name="code_saved">Tersimpan</string>
+    <string name="code_copy">Salin</string>
+    <string name="code_copied">Tersalin</string>
+
+    <!-- Project -->
+    <string name="project_current">Saat ini</string>
+    <string name="project_grant_text">Untuk mengerjakan folder di luar aplikasi, berikan akses semua file. Mesin membutuhkan jalur file yang sebenarnya, dan itu hanya bisa dengan izin tersebut.</string>
+    <string name="project_grant_button">Berikan akses file</string>
+    <string name="project_choose">Pilih folder lain…</string>
+    <string name="project_internal_note">Folder milik aplikasi (%1$s) selalu tersedia dan tidak membutuhkan izin.</string>
+    <string name="project_unavailable">%1$s (tidak tersedia)</string>
+
+    <!-- Files -->
+    <string name="files_up">Naik satu folder</string>
+    <string name="files_diff">Diff (%1$d)</string>
+    <string name="files_empty">Folder ini kosong.</string>
+    <string name="files_root">Root</string>
+    <string name="files_note_not_repo">Bukan repositori git. Perubahan tidak dilacak.</string>
+    <string name="files_note_clean">Repositori git tanpa perubahan yang belum di-commit.</string>
+    <string name="age_now">baru saja</string>
+    <string name="age_minutes">%1$d mnt lalu</string>
+    <string name="age_hours">%1$d jam lalu</string>
+    <string name="age_days">%1$d hari lalu</string>
+    <string name="age_months">%1$d bln lalu</string>
+    <string name="files_status_added">Ditambahkan</string>
+    <string name="files_status_modified">Diubah</string>
+    <string name="files_status_deleted">Dihapus</string>
+    <string name="fileview_lines">%1$d baris</string>
+    <string name="fileview_lines_unsaved">%1$d baris · belum disimpan</string>
+    <string name="fileview_saving">Menyimpan…</string>
+    <string name="fileview_edit">Ubah</string>
+    <string name="fileview_reading">Membaca file…</string>
+    <string name="conflict_title">File berubah saat diedit</string>
+    <string name="conflict_body">File di penyimpanan sudah bukan versi yang dibuka di editor ini. Kemungkinan agen telah menulisnya. Belum ada yang disimpan.\n\nMenimpa akan mengganti file dengan teks yang Anda ketik di sini. Memuat ulang akan menampilkan isi file di penyimpanan dan membuang teks yang Anda ketik di sini.</string>
+    <string name="conflict_overwrite">Timpa</string>
+    <string name="conflict_reload">Muat ulang</string>
+    <string name="conflict_keep">Lanjut mengedit</string>
+
+    <!-- Diff -->
+    <string name="diff_loading">Memuat diff…</string>
+    <string name="diff_git_unavailable">Git tidak tersedia di build ini, sehingga perubahan tidak bisa ditampilkan sebagai diff.\n\nIsi file tetap bisa dibaca dari daftar file.</string>
+    <string name="diff_none">Tidak ada perubahan untuk ditampilkan.</string>
+    <string name="diff_truncated">Diff dipotong oleh mesin.</string>
+    <string name="difflist_title">Perubahan (%1$d)</string>
+    <string name="difflist_empty">Tidak ada perubahan di working tree.\n\nAgen belum mengedit apa pun, atau git tidak tersedia.</string>
+
+    <!-- History -->
+    <string name="history_title">Riwayat</string>
+    <string name="history_new">Baru</string>
+    <string name="history_this_project">Proyek ini</string>
+    <string name="history_all_projects">Semua proyek</string>
+    <string name="history_loading">Memuat percakapan…</string>
+    <string name="history_empty">Belum ada percakapan.\nKirim pesan untuk memulai.</string>
+    <string name="history_more">Aksi lainnya</string>
+    <string name="history_rename">Ubah nama</string>
+    <string name="history_rename_title">Ubah nama percakapan</string>
+    <string name="history_delete_title">Hapus percakapan ini?</string>
+    <string name="history_delete_body">Percakapan dan pesannya dihapus dari perangkat ini. Tindakan ini tidak bisa dibatalkan.</string>
+
+    <!-- Providers -->
+    <string name="providers_title">Penyedia</string>
+    <string name="providers_none_connected">Belum ada penyedia yang terhubung. Sebelum itu, agen memakai paket gratis opencode, yang berhenti setelah beberapa saat. Tambahkan kunci API di bawah untuk memakai akun Anda sendiri.</string>
+    <string name="providers_connected_to">Terhubung ke %1$s</string>
+    <string name="providers_custom_section">Endpoint kustom</string>
+    <string name="providers_models_suffix"> · %1$d model</string>
+    <string name="providers_add_custom">Tambah endpoint kustom…</string>
+    <string name="providers_catalog">Katalog</string>
+    <string name="providers_loading">Memuat penyedia…</string>
+    <string name="providers_no_match">Tidak ada penyedia yang cocok dengan \"%1$s\".</string>
+    <string name="providers_keys_one">%1$d kunci · ketuk untuk mengelola</string>
+    <string name="providers_keys_other">%1$d kunci · ketuk untuk mengelola</string>
+    <string name="providers_state_connected">terhubung</string>
+    <string name="providers_state_add_key">ketuk untuk menambah kunci API</string>
+    <string name="providers_state_no_method">tidak ada metode kunci API</string>
+    <string name="providers_search">Cari penyedia</string>
+    <string name="providers_badge_on">AKTIF</string>
+    <string name="providers_key_title">Kunci API untuk %1$s</string>
+    <string name="providers_key_body">Disimpan oleh mesin di databasenya sendiri, di dalam penyimpanan pribadi aplikasi. Tidak ditulis ke file konfigurasi mana pun.</string>
+    <string name="providers_new_key_title">Kunci baru untuk %1$s</string>
+    <string name="providers_new_key_body">Kunci baru disimpan lebih dulu, dan kunci lama baru dihapus setelah kunci baru diterima, sehingga kunci yang ditolak tidak membuat penyedia tanpa kunci.</string>
+    <string name="providers_replace">Ganti</string>
+    <string name="providers_paste_key">tempel kunci</string>
+    <string name="providers_delete_title">Hapus kunci ini?</string>
+    <string name="providers_delete_body">%1$s (%2$s) akan dihapus dari database mesin.</string>
+    <string name="providers_delete_last">Ini satu-satunya kunci untuk %1$s, yang akan berhenti berfungsi sampai kunci lain ditambahkan.</string>
+    <string name="providers_keys_for">Kunci untuk %1$s</string>
+    <string name="providers_manage_body">Mesin menyimpan kunci ini di databasenya sendiri. Isi kuncinya tidak pernah dibaca kembali ke aplikasi, jadi tiap baris dikenali dari id-nya.</string>
+    <string name="providers_in_use">DIPAKAI</string>
+    <string name="providers_add_another">Tambah kunci lain</string>
+    <string name="providers_custom_title">Endpoint kustom</string>
+    <string name="providers_custom_body">Untuk API apa pun yang kompatibel dengan OpenAI. Mesin membaca ini saat mulai, jadi mesin dimulai ulang saat Anda menyimpan.</string>
+    <string name="providers_field_name">Nama tampilan</string>
+    <string name="providers_field_name_hint">Penyedia saya</string>
+    <string name="providers_field_url">URL dasar</string>
+    <string name="providers_field_key">Kunci API</string>
+    <string name="providers_field_key_hint">Tempel kunci Anda</string>
+    <string name="providers_field_models">Model, dipisah koma atau baris baru</string>
+    <string name="providers_field_models_hint">id-model = nama yang tampil di pemilih</string>
+    <string name="providers_save_restart">Simpan &amp; mulai ulang</string>
+
+    <!-- Diagnostik. Nama field (pid, baseUrl, filesDir) dibiarkan: itulah sebutan nilai di
+         laporan bug, dan menerjemahkannya membuat laporan tidak bisa dicari. -->
+    <string name="diag_running">Berjalan…</string>
+    <string name="diag_none">tidak ada</string>
+    <string name="diag_password_hidden">•••••• (ketuk untuk lihat)</string>
+    <string name="diag_linked">tertaut</string>
+    <string name="diag_missing">HILANG</string>
+    <string name="diag_no_so">(tidak ada .so di APK)</string>
+    <string name="diag_missing_suffix">(tidak ada)</string>
+    <string name="diag_timeout">TIMEOUT setelah %1$d dtk</string>
+    <string name="diag_exit">keluar %1$d: %2$s</string>
+    <string name="diag_no_output">tanpa keluaran</string>
+    <string name="diag_no_tools">(tidak ada tool dideklarasikan)</string>
+    <string name="diag_tap_refresh">ketuk Segarkan untuk menjalankan git --version dan rg --version</string>
+    <string name="diag_probe_note">Probe yang gagal dengan exit 126 / Permission denied berarti label SELinux pada biner tertaut menolak exec. Tool harus dijangkau lewat symlink di toolBin, tidak pernah disalin ke filesDir.</string>
+    <string name="diag_no_output_yet">(belum ada keluaran)</string>
+    <string name="diag_nothing_read">(belum terbaca, berkasnya mungkin belum ada)</string>
+    <string name="diag_lines_newest_last">%1$d baris, terbaru di akhir</string>
+    <string name="diag_section_tools">Alat</string>
+    <string name="diag_section_paths">Path</string>
+    <string name="diag_section_process">Proses</string>
+    <string name="diag_exit_note">Riwayat keluar ini milik proses aplikasi. Proses engine diliput oleh state di atas.</string>
+    <string name="diag_exit_unavailable">Riwayat keluar tidak tersedia di Android 10.</string>
+    <string name="diag_no_exit">Belum ada riwayat keluar.</string>
+    <string name="diag_copy_report">Salin laporan</string>
+    <string name="diag_copied">Laporan disalin</string>
+    <string name="diag_section_output">Keluaran engine (proses ini)</string>
+    <string name="diag_section_log">Log engine (di disk)</string>
+
+    <!-- Kata kerja timeline tool. Bentuk sekarang saat tool berjalan, lampau setelah selesai.
+         "step_target" menyambung kata kerja dengan nama berkas atau perintah; bahasa yang
+         menaruh sasaran di depan cukup menukar argumennya di sini, bukan di kode. -->
+    <string name="step_target">%1$s %2$s</string>
+    <string name="step_read_present">Membaca</string>
+    <string name="step_read_past">Membaca</string>
+    <string name="step_write_present">Menulis</string>
+    <string name="step_write_past">Menulis</string>
+    <string name="step_edit_present">Mengubah</string>
+    <string name="step_edit_past">Mengubah</string>
+    <string name="step_run_present">Menjalankan</string>
+    <string name="step_run_past">Menjalankan</string>
+    <string name="step_search_present">Mencari</string>
+    <string name="step_search_past">Mencari</string>
+    <string name="step_list_present">Mendaftar</string>
+    <string name="step_list_past">Mendaftar</string>
+    <string name="step_fetch_present">Mengambil</string>
+    <string name="step_fetch_past">Mengambil</string>
+    <string name="step_think_present">Berpikir</string>
+    <string name="step_think_past">Selesai berpikir</string>
+
+    <!-- Penalaran privat model, dilipat di atas tool dan jawabannya. -->
+    <string name="thinking_title_live">Sedang berpikir…</string>
+    <string name="thinking_title_done">Proses berpikir</string>
+    <string name="thinking_expand">Tampilkan proses berpikir</string>
+    <string name="thinking_collapse">Sembunyikan proses berpikir</string>
+
+    <!-- Subagent berjalan di sesi sendiri; ini jalan masuk dan keluarnya. -->
+    <string name="subagent_open">Lihat sesi subagent</string>
+    <string name="subagent_banner">Melihat sesi subagent</string>
+    <string name="subagent_back">Kembali ke sesi induk</string>
+
+    <!-- Kegagalan engine dan API. Ditampilkan di layar tempat kegagalan itu terjadi. -->
+    <string name="error_engine_not_running">Engine belum berjalan</string>
+    <string name="error_no_session">Tidak ada sesi yang terbuka</string>
+    <string name="error_no_pending_permission">Tidak ada permintaan izin yang tertunda</string>
+    <string name="error_lost_connection">Koneksi ke engine terputus (HTTP %1$d). Buka ulang sesi.</string>
+    <string name="error_unauthorized">Engine menolak kredensial</string>
+    <string name="error_location_missing">Folder proyek sudah tidak tersedia</string>
+    <string name="error_session_missing">Sesi sudah tidak ada</string>
+    <string name="error_unreachable">Tidak bisa menjangkau engine</string>
+    <string name="error_request_failed">Permintaan gagal (%1$d)</string>
+    <string name="error_binary_file">Berkas biner (%1$d byte)</string>
+    <string name="error_reread_failed">Berkas tidak bisa dibaca ulang untuk memeriksa perubahannya, jadi tidak ada yang ditimpa.</string>
+    <string name="providers_config_write_failed">Berkas konfigurasi tidak bisa ditulis</string>
+    <string name="providers_config_shadowed">Tersimpan, tetapi `opencode.jsonc` di sebelahnya lebih diutamakan. Engine akan membaca berkas itu, bukan yang ini.</string>
+    <string name="providers_stale_key">Kunci baru untuk %1$s tersimpan, tetapi kunci lama masih ada.</string>
+    <!-- Composer: voice -->
+    <string name="composer_voice">Dikte</string>
+    <string name="composer_voice_prompt">Ucapkan pesanmu</string>
+    <string name="composer_voice_unavailable">Tidak ada pengenal suara di perangkat ini.</string>
+
+    <!-- MCP servers -->
+    <string name="settings_section_tools">Alat</string>
+    <string name="settings_mcp_title">Server MCP</string>
+    <string name="settings_mcp_body">Lihat server yang tersambung, lalu sambungkan atau putuskan.</string>
+    <string name="mcp_title">Server MCP</string>
+    <string name="mcp_loading">Memuat server…</string>
+    <string name="mcp_empty">Belum ada server MCP yang diatur.\nTambahkan di bagian \"mcp\" pada konfigurasi mesin.</string>
+    <string name="mcp_note">Sambung dan putus berlaku sampai mesin dimulai ulang.</string>
+    <string name="mcp_connect">Sambungkan</string>
+    <string name="mcp_disconnect">Putuskan</string>
+    <string name="mcp_status_connected">Tersambung</string>
+    <string name="mcp_status_pending">Menyambung</string>
+    <string name="mcp_status_disabled">Mati</string>
+    <string name="mcp_status_failed">Gagal</string>
+    <string name="mcp_status_needs_auth">Perlu masuk</string>
+
+    <!-- Reply actions -->
+    <string name="settings_section_interface">Tampilan</string>
+    <string name="settings_intro_title">Animasi pembuka</string>
+    <string name="settings_on">Nyala</string>
+    <string name="settings_off">Mati</string>
+    <string name="settings_intro_replay">Putar ulang pembuka</string>
+    <string name="settings_intro_replay_body">Memutar animasi pembuka sekali, di atas layar yang sedang terbuka.</string>
+<string name="settings_mascot_title">Maskot</string>
+<string name="settings_outfit_title">Kostum awan</string>
+<string name="settings_outfit_body">Yang dipakai awan piksel; ketuk untuk ganti. Otomatis mengikuti musim.</string>
+<string name="settings_outfit_auto">Otomatis</string>
+<string name="settings_outfit_off">Mati</string>
+<string name="settings_outfit_santa">Santa</string>
+<string name="settings_outfit_party">Pesta</string>
+<string name="settings_outfit_witch">Penyihir</string>
+<string name="settings_outfit_shades">Kacamata</string>
+<string name="ring_context_a11y">Konteks terpakai: %s</string>
+
+    <string name="chat_copy">Salin balasan</string>
+    <string name="chat_share">Bagikan balasan</string>
+    <string name="chat_disclaimer">OpenCode bisa membuat kesalahan. Periksa perubahan yang penting.</string>
+</resources>

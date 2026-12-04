@@ -1,0 +1,394 @@
+package dev.ikyletwar.opencode.core.api
+
+import android.util.Log
+import dev.ikyletwar.opencode.core.api.dto.EngineEvent
+import dev.ikyletwar.opencode.core.api.dto.EventTypes
+import dev.ikyletwar.opencode.core.api.dto.MessageContent
+import dev.ikyletwar.opencode.core.api.dto.ModelRef
+import dev.ikyletwar.opencode.core.api.dto.ToolCall
+import dev.ikyletwar.opencode.core.api.dto.toolOutput
+import dev.ikyletwar.opencode.core.api.dto.PendingPermission
+import dev.ikyletwar.opencode.core.api.dto.ReasoningDelta
+import dev.ikyletwar.opencode.core.api.dto.ReasoningEnded
+import dev.ikyletwar.opencode.core.api.dto.ReasoningStarted
+import dev.ikyletwar.opencode.core.api.dto.SessionMessage
+import dev.ikyletwar.opencode.core.api.dto.TextDelta
+import dev.ikyletwar.opencode.core.api.dto.TextEnded
+import dev.ikyletwar.opencode.core.api.dto.TextStarted
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.serializer
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * What a chat screen needs, derived from REST plus the event stream.
+ *
+ * The split matters: REST is the source of truth for completed history, the stream
+ * is only a live tail. Because the stream drops events while disconnected, every
+ * reconnect re-reads history and rebuilds from it rather than trying to patch the
+ * gap.
+ */
+data class ChatState(
+    val sessionID: String? = null,
+    /** Completed and in-flight messages, oldest first. */
+    val messages: List<SessionMessage> = emptyList(),
+    /** Text of the assistant message currently streaming, keyed by message id. */
+    val streaming: Map<String, String> = emptyMap(),
+    val busy: Boolean = false,
+    /** What went wrong, as a value: the screen words it in the app's language. */
+    val lastFailure: ApiResult.Failure? = null,
+    /** Active permission request waiting for the operator to reply. */
+    val pendingPermission: PendingPermission? = null,
+    /** Tool calls seen on the stream this run, keyed by call id. Cleared on resync. */
+    val liveTools: Map<String, LiveTool> = emptyMap(),
+    /**
+     * The model's private thinking, keyed by assistant message id. History carries
+     * it too, but live reasoning has to be accumulated as it streams.
+     */
+    val reasoning: Map<String, String> = emptyMap(),
+    /** Message ids whose reasoning is still arriving; drives the collapsed/expanded state. */
+    val reasoningStreaming: Set<String> = emptySet(),
+)
+
+/** A tool call from the live stream, tied to the assistant message that owns it. */
+data class LiveTool(val messageID: String, val call: ToolCall)
+
+/**
+ * Owns one session's conversation state.
+ *
+ * Streaming text is accumulated per assistant message id, not per "last message":
+ * a single response can contain several text blocks (distinct `ordinal`), and
+ * appending blindly would interleave them.
+ */
+class ChatRepository(
+    private val sessionApi: SessionApi,
+    private val eventStream: EventStream,
+    private val scope: CoroutineScope,
+) {
+    companion object {
+        private const val TAG = "ChatRepository"
+    }
+
+    private val _state = MutableStateFlow(ChatState())
+    val state: StateFlow<ChatState> = _state.asStateFlow()
+
+    private var sessionID: String? = null
+    private var streamJob: Job? = null
+
+    /** Text received per assistant message id, for the message being streamed. */
+    private val buffers = mutableMapOf<String, StringBuilder>()
+
+    /** Reasoning received per assistant message id. Kept apart from [buffers]: both stream. */
+    private val reasoningBuffers = mutableMapOf<String, StringBuilder>()
+
+    /** Prompt text by message id, for user messages the engine returns without text. */
+    private val sentText = mutableMapOf<String, String>()
+
+    /**
+     * Attaches to [sessionID]: loads history, then follows the stream.
+     *
+     * Re-entrant: calling it again for the same session is a no-op, so a UI that
+     * recreates itself on rotation does not open a second stream.
+     */
+    fun open(sessionID: String) {
+        if (this.sessionID == sessionID && streamJob?.isActive == true) return
+        close()
+        this.sessionID = sessionID
+        _state.value = ChatState(sessionID = sessionID)
+
+        streamJob = scope.launch {
+            resync()
+            try {
+                eventStream.events(onReconnect = { resync() }).collect { event ->
+                    if (event.type == EventTypes.SERVER_CONNECTED) return@collect
+                    if (event.sessionIDOf() != sessionID) return@collect
+                    handle(event)
+                }
+            } catch (e: EventStreamAuthException) {
+                // Uncaught, this would take down the whole scope instead of one chat.
+                _state.value = _state.value.copy(
+                    lastFailure = ApiResult.Failure(
+                        code = e.code,
+                        tag = "LostConnection",
+                        message = null,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun close() {
+        streamJob?.cancel()
+        streamJob = null
+        sessionID = null
+        buffers.clear()
+        reasoningBuffers.clear()
+    }
+
+    /** Rebuilds from REST. Called on open and after every reconnect. */
+    private suspend fun resync() {
+        val id = sessionID ?: return
+        when (val result = sessionApi.messages(id)) {
+            is ApiResult.Success -> {
+                // The engine returns history newest-first (idle, assistant, user...).
+                // Reversing here means the UI and every consumer can assume
+                // oldest-first, which is the only order a chat transcript can use.
+                val chronological = result.value.reversed().map { m ->
+                    // A user entry that comes back without text keeps what we sent.
+                    if (m.isUser && m.text.isNullOrBlank()) sentText[m.id]?.let { m.copy(text = it) } ?: m else m
+                }
+                val newest = result.value.firstOrNull()
+                buffers.clear()
+                reasoningBuffers.clear()
+                _state.value = _state.value.copy(
+                    messages = chronological,
+                    streaming = emptyMap(),
+                    liveTools = emptyMap(),
+                    reasoning = emptyMap(),
+                    reasoningStreaming = emptySet(),
+                    // A run is over when the newest entry is `idle`, or when the
+                    // newest assistant message is finished. The second case matters:
+                    // a rejected permission aborts the run without ever writing an
+                    // `idle` message, so an idle-only check spins "Working" forever.
+                    busy = newest != null && !newest.isIdle && newest.time?.completed == null,
+                    lastFailure = null,
+                )
+            }
+            is ApiResult.Failure -> {
+                Log.w(TAG, "resync failed: ${result.message}")
+                _state.value = _state.value.copy(lastFailure = result)
+            }
+        }
+    }
+
+    /**
+     * Sends a prompt.
+     *
+     * The HTTP call returns as soon as the engine admits the input; the answer
+     * arrives on the stream. The user's message is appended optimistically so the
+     * screen responds immediately.
+     */
+    suspend fun send(text: String): ApiResult<Unit> {
+        val id = sessionID ?: return ApiResult.Failure(code = -1, tag = "NoSession")
+        val result = sessionApi.prompt(id, text)
+        if (result is ApiResult.Success) {
+            // The admit response may carry no text; what the user typed is known here, so
+            // the bubble never renders empty. Remembered by id for later resyncs too.
+            val shown = if (result.value.text.isNullOrBlank()) result.value.copy(text = text) else result.value
+            sentText[shown.id] = text
+            // History is stored oldest-first here, so the new user message goes last.
+            _state.value = _state.value.copy(
+                messages = _state.value.messages + shown,
+                busy = true,
+                lastFailure = null,
+            )
+        } else if (result is ApiResult.Failure) {
+            _state.value = _state.value.copy(lastFailure = result)
+        }
+        return when (result) {
+            is ApiResult.Success -> ApiResult.Success(Unit)
+            is ApiResult.Failure -> result
+        }
+    }
+
+    suspend fun setModel(model: ModelRef): ApiResult<Unit> {
+        val id = sessionID ?: return ApiResult.Failure(code = -1, tag = "NoSession")
+        return sessionApi.setModel(id, model)
+    }
+
+    suspend fun interrupt(): ApiResult<Unit> {
+        val id = sessionID ?: return ApiResult.Failure(code = -1, tag = "NoSession")
+        return sessionApi.interrupt(id)
+    }
+
+    /**
+     * Answers the pending permission request.
+     *
+     * [decision] is `once`, `always` or `reject`. The engine blocks the tool call
+     * until this arrives, so a dropped reply leaves the agent waiting forever.
+     * `always` persists a saved permission for the project, which is why the UI
+     * must distinguish it from `once`.
+     */
+    suspend fun replyPermission(decision: String, message: String? = null): ApiResult<Unit> {
+        val pending = _state.value.pendingPermission
+            ?: return ApiResult.Failure(code = -1, tag = "NoPendingPermission")
+        return when (val result = sessionApi.replyPermission(pending.sessionID, pending.id, decision, message)) {
+            is ApiResult.Success -> {
+                _state.value = _state.value.copy(pendingPermission = null)
+                ApiResult.Success(Unit)
+            }
+            is ApiResult.Failure -> {
+                _state.value = _state.value.copy(lastFailure = result)
+                result
+            }
+        }
+    }
+
+    private fun handle(event: EngineEvent) {
+        val payload = event.data?.jsonObject ?: return
+        when (event.type) {
+            EventTypes.TEXT_STARTED -> {
+                val started = event.decode<TextStarted>() ?: return
+                buffers.getOrPut(started.assistantMessageID) { StringBuilder() }
+                publish(started.assistantMessageID)
+            }
+
+            EventTypes.TEXT_DELTA -> {
+                val delta = event.decode<TextDelta>() ?: return
+                buffers.getOrPut(delta.assistantMessageID) { StringBuilder() }.append(delta.delta)
+                publish(delta.assistantMessageID)
+            }
+
+            EventTypes.TEXT_ENDED -> {
+                val ended = event.decode<TextEnded>() ?: return
+                // The final text is authoritative: replace whatever the deltas built,
+                // so a dropped delta does not leave a truncated message.
+                buffers[ended.assistantMessageID] = StringBuilder(ended.text)
+                publish(ended.assistantMessageID)
+            }
+
+            EventTypes.REASONING_STARTED -> {
+                val started = event.decode<ReasoningStarted>() ?: return
+                reasoningBuffers.getOrPut(started.assistantMessageID) { StringBuilder() }
+                _state.value = _state.value.copy(
+                    reasoningStreaming = _state.value.reasoningStreaming + started.assistantMessageID,
+                )
+                publishReasoning(started.assistantMessageID)
+            }
+
+            EventTypes.REASONING_DELTA -> {
+                val delta = event.decode<ReasoningDelta>() ?: return
+                reasoningBuffers.getOrPut(delta.assistantMessageID) { StringBuilder() }.append(delta.delta)
+                publishReasoning(delta.assistantMessageID)
+            }
+
+            EventTypes.REASONING_ENDED -> {
+                val ended = event.decode<ReasoningEnded>() ?: return
+                // Same rule as text: the final block replaces the accumulated deltas.
+                reasoningBuffers[ended.assistantMessageID] = StringBuilder(ended.text)
+                _state.value = _state.value.copy(
+                    reasoningStreaming = _state.value.reasoningStreaming - ended.assistantMessageID,
+                )
+                publishReasoning(ended.assistantMessageID)
+            }
+
+            EventTypes.EXECUTION_STARTED -> _state.value = _state.value.copy(busy = true)
+
+            EventTypes.TOOL_INPUT_STARTED, EventTypes.TOOL_CALLED, EventTypes.TOOL_PROGRESS,
+            EventTypes.TOOL_SUCCESS, EventTypes.TOOL_FAILED -> applyToolEvent(event.type, payload)
+
+            EventTypes.PERMISSION_ASKED -> {
+                val payload = event.data?.jsonObject ?: return
+                val id = payload["id"]?.jsonPrimitive?.contentOrNull ?: return
+                val action = payload["action"]?.jsonPrimitive?.contentOrNull ?: return
+                val resources = payload["resources"]?.jsonArray
+                    ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?.toSet()
+                    .orEmpty()
+                val save = payload["save"]?.jsonArray
+                    ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?.toSet()
+                    .orEmpty()
+                _state.value = _state.value.copy(
+                    lastFailure = null,
+                    // Stored so the UI can render the prompt and the operator can reply.
+                    // The engine blocks the tool until this is answered.
+                    pendingPermission = PendingPermission(
+                        id = id,
+                        sessionID = event.sessionIDOf() ?: return,
+                        action = action,
+                        resources = resources,
+                        save = save,
+                        message = payload["message"]?.jsonPrimitive?.contentOrNull,
+                    ),
+                )
+            }
+
+            EventTypes.EXECUTION_SUCCEEDED, EventTypes.EXECUTION_FAILED, EventTypes.EXECUTION_INTERRUPTED -> {
+                // A finished run cannot still be waiting for an answer; drop the
+                // prompt so a dead request does not sit on screen.
+                _state.value = _state.value.copy(
+                    busy = false,
+                    pendingPermission = null,
+                    reasoningStreaming = emptySet(),
+                )
+                // Pull the finished message from REST so tool calls and token counts
+                // that never appeared as deltas are included.
+                scope.launch { resync() }
+            }
+
+            else -> {
+                // Unhandled types are expected: the stream carries ~25 of them.
+                if (payload.isEmpty()) Log.v(TAG, "event ${event.type} had no payload")
+            }
+        }
+    }
+
+    /**
+     * Folds one tool event into [ChatState.liveTools].
+     *
+     * Only `input.started` carries the tool name, so later events keep the name of
+     * the entry they update. An update for an unseen id (stream joined mid-call) is
+     * dropped; `resync()` at the end of the run supplies it from history.
+     */
+    private fun applyToolEvent(type: String, p: kotlinx.serialization.json.JsonObject) {
+        val id = p["id"]?.jsonPrimitive?.contentOrNull ?: return
+        val messageID = p["assistantMessageID"]?.jsonPrimitive?.contentOrNull ?: return
+        val tools = _state.value.liveTools
+        val prev = tools[id]?.call
+        val next = when (type) {
+            EventTypes.TOOL_INPUT_STARTED ->
+                ToolCall(id, p["name"]?.jsonPrimitive?.contentOrNull.orEmpty(), "streaming")
+            EventTypes.TOOL_CALLED -> prev?.copy(status = "running", input = p["input"])
+            // Progress is how a running subagent announces its child session before it
+            // finishes, so merge metadata without touching the status.
+            EventTypes.TOOL_PROGRESS -> prev?.copy(metadata = p["metadata"] ?: prev.metadata)
+            EventTypes.TOOL_SUCCESS -> prev?.copy(
+                status = "completed",
+                output = runCatching {
+                    ApiJson.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(serializer<MessageContent>()),
+                        p["content"] ?: return@runCatching null,
+                    ).toolOutput()
+                }.getOrNull(),
+                metadata = p["metadata"] ?: prev.metadata,
+            )
+            else -> prev?.copy(
+                status = "error",
+                error = p["error"]?.jsonObject?.let { e ->
+                    (e["message"] ?: e["type"])?.jsonPrimitive?.contentOrNull
+                } ?: "failed",
+                metadata = p["metadata"] ?: prev.metadata,
+            )
+        } ?: return
+        _state.value = _state.value.copy(liveTools = tools + (id to LiveTool(messageID, next)))
+    }
+
+    private fun publish(messageID: String) {
+        val text = buffers[messageID]?.toString() ?: return
+        _state.value = _state.value.copy(streaming = _state.value.streaming + (messageID to text))
+    }
+
+    private fun publishReasoning(messageID: String) {
+        val text = reasoningBuffers[messageID]?.toString() ?: return
+        _state.value = _state.value.copy(reasoning = _state.value.reasoning + (messageID to text))
+    }
+
+    /** Session id from any event payload; every event carries one. */
+    private fun EngineEvent.sessionIDOf(): String? =
+        data?.jsonObject?.get("sessionID")?.jsonPrimitive?.contentOrNull
+
+    private inline fun <reified T> EngineEvent.decode(): T? =
+        data?.let { element ->
+            runCatching {
+                ApiJson.decodeFromJsonElement(serializer<T>(), element)
+            }.getOrNull()
+        }
+}

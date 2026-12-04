@@ -1,0 +1,27 @@
+AGENTS.md
+handoff.md
+plan.md
+
+# local build cache / downloaded artifacts
+.cache/
+
+# gradle / android build output
+android/.gradle/
+android/build/
+android/app/build/
+android/core/*/build/
+# local build dirs are symlinks in some setups; slash-less patterns match those too
+android/build
+android/app/build
+android/core/*/build
+android/local.properties
+# release signing config — the keystore itself lives outside this repository
+android/keystore.properties
+*.jks
+*.keystore
+android/app/src/main/jniLibs/
+*.apk
+*.aab
+
+# uncompressed diagram source — README links the smaller .webp next to it
+logo/Arsitektur Proses Aplikasi OpenCode Android.png
