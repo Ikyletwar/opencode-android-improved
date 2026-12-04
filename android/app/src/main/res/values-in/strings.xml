@@ -218,6 +218,52 @@
     <string name="providers_field_models_hint">id-model = nama yang tampil di pemilih</string>
     <string name="providers_save_restart">Simpan &amp; mulai ulang</string>
 
+    <!-- Kenari -->
+    <string name="kenari_section">Kenari</string>
+    <string name="kenari_subtitle">Model gratis plus model berbayar dengan satu kunci kn-</string>
+    <string name="kenari_summary">%1$d gratis · %2$d model</string>
+    <string name="kenari_loading">Memuat katalog publik…</string>
+    <string name="kenari_title">Hubungkan Kenari</string>
+    <string name="kenari_body">Satu kunci kn- menjangkau semua model. Model gratis tetap butuh kunci gratis; model berbayar memakai kunci yang sama dan saldo IDR-mu. Kunci disimpan oleh mesin, bukan di aplikasi.</string>
+    <string name="kenari_key">Kunci API Kenari</string>
+    <string name="kenari_free_only">Hanya model gratis</string>
+    <string name="kenari_free_only_body">Pilih default gratis dan simpan hanya model gratis di daftar fallback. Bisa diubah nanti.</string>
+    <string name="kenari_get_key">Dapatkan kunci di kenari.id</string>
+    <string name="kenari_connect">Hubungkan</string>
+    <string name="kenari_connecting">Memeriksa kunci…</string>
+
+    <!-- Kendali perangkat -->
+    <string name="device_title">Kendali perangkat</string>
+    <string name="device_intro">Agen mendapat alat bernama android_*: buka app, cari di web, pasang alarm, periksa package dan /sdcard. Semua berjalan dengan izin aplikasi ini, bukan root.</string>
+    <string name="device_enabled_title">Alat perangkat</string>
+    <string name="device_enabled_body">Sambungkan alat android_* ke mesin. Matikan untuk menghapusnya dari model.</string>
+    <string name="device_trusted_title">Mode tepercaya</string>
+    <string name="device_trusted_body">Izinkan semua alat android_* tanpa prompt izin. Aktifkan hanya jika kamu percaya model dengan ponselmu.</string>
+    <string name="device_section_status">Status</string>
+    <string name="device_bridge">Jembatan</string>
+    <string name="device_off">Mati</string>
+    <string name="device_connected_tools">Terhubung · %1$d alat</string>
+    <string name="device_connecting">Menyambungkan…</string>
+    <string name="device_disconnected">Belum tersambung</string>
+    <string name="device_last_error">Error terakhir</string>
+    <string name="device_section_permissions">Izin</string>
+    <string name="device_perm_files">Akses semua file</string>
+    <string name="device_perm_notifications">Notifikasi</string>
+    <string name="device_perm_alarms">Alarm &amp; pengingat</string>
+    <string name="device_perm_overlay">Tampil di atas app lain</string>
+    <string name="device_perm_accessibility">Layanan aksesibilitas</string>
+    <string name="device_perm_granted">Diberikan</string>
+    <string name="device_perm_missing">Ketuk untuk memberi</string>
+    <string name="device_permission_note">Akses semua file diperlukan untuk /sdcard. Alarm presisi memasang timer tanpa membuka Clock. Tampil di atas app lain membantu agen membuka app saat OpenCode di latar belakang. Aksesibilitas hanya perlu untuk mengetuk atau mengetik di dalam app lain.</string>
+    <string name="device_section_tests">Uji tanpa model</string>
+    <string name="device_test_chrome">Buka Chrome</string>
+    <string name="device_test_search">Cari Wikipedia</string>
+    <string name="device_test_timer">Pasang timer 60 detik</string>
+    <string name="device_test_info">Tampilkan info perangkat</string>
+    <string name="device_test_storage">Daftar /sdcard</string>
+    <string name="device_section_output">Hasil</string>
+    <string name="device_limits">Android tidak mengizinkan app biasa mengetik di app lain, mematikan Wi-Fi diam-diam, atau menyuntik sentuhan tanpa layanan aksesibilitas. Pakai URL dan pintasan pencarian untuk itu; agen akan bilang saat butuh aksesibilitas.</string>
+
     <!-- Diagnostik. Nama field (pid, baseUrl, filesDir) dibiarkan: itulah sebutan nilai di
          laporan bug, dan menerjemahkannya membuat laporan tidak bisa dicari. -->
     <string name="diag_running">Berjalan…</string>
@@ -303,6 +349,8 @@
     <string name="settings_section_tools">Alat</string>
     <string name="settings_mcp_title">Server MCP</string>
     <string name="settings_mcp_body">Lihat server yang tersambung, lalu sambungkan atau putuskan.</string>
+    <string name="settings_device_title">Kendali perangkat</string>
+    <string name="settings_device_body">Izinkan agen membuka app, mencari, memasang alarm, dan memeriksa /sdcard, dengan konsol uji.</string>
     <string name="mcp_title">Server MCP</string>
     <string name="mcp_loading">Memuat server…</string>
     <string name="mcp_empty">Belum ada server MCP yang diatur.\nTambahkan di bagian \"mcp\" pada konfigurasi mesin.</string>

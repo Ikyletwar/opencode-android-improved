@@ -71,6 +71,7 @@ fun SettingsScreen(
     onProviders: () -> Unit,
     onAbout: () -> Unit,
     onMcp: () -> Unit,
+    onDevice: () -> Unit,
 ) {
     val colors = OpenCodeTheme.colors
     val spacing = OpenCodeTheme.tokens.spacing
@@ -132,6 +133,13 @@ fun SettingsScreen(
             }
 
             Section(R.string.settings_section_tools) {
+                SettingsRow(
+                    glyph = Glyph.Bot,
+                    title = stringResource(R.string.settings_device_title),
+                    subtitle = stringResource(R.string.settings_device_body),
+                    onClick = onDevice,
+                    divider = true,
+                )
                 SettingsRow(
                     glyph = Glyph.Plug,
                     title = stringResource(R.string.settings_mcp_title),

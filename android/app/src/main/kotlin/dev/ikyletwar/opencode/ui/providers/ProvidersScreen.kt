@@ -1,5 +1,6 @@
 package dev.ikyletwar.opencode.ui.providers
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,6 +60,7 @@ fun ProvidersScreen(
     onSaveCustom: (String, String, String, String) -> Unit,
     onDeleteCredential: (String, String) -> Unit,
     onReplaceCredential: (String, String, String) -> Unit,
+    onConnectKenari: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpenCodeTheme.colors
@@ -69,6 +71,7 @@ fun ProvidersScreen(
     var replaceFor by remember { mutableStateOf<Pair<IntegrationInfo, CredentialRow>?>(null) }
     var confirmDelete by remember { mutableStateOf<Pair<IntegrationInfo, CredentialRow>?>(null) }
     var showCustomForm by remember { mutableStateOf(false) }
+    var showKenari by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { onRefresh() }
@@ -127,6 +130,35 @@ fun ProvidersScreen(
                     style = OpenCodeTypography.bodySmall,
                     color = colors.success,
                 )
+            }
+
+            Text(
+                stringResource(R.string.kenari_section).uppercase(),
+                style = OpenCodeTypography.label,
+                color = colors.onSurfaceFaint,
+            )
+            val kenariConnected = state.integrations.any { it.id == "kenari" && it.connected } ||
+                state.credentials.any { it.integrationID == "kenari" }
+            ProviderRow(
+                name = "Kenari",
+                detail = when {
+                    state.kenariLoading -> stringResource(R.string.kenari_loading)
+                    state.kenariError != null -> state.kenariError
+                    state.kenari != null -> stringResource(
+                        R.string.kenari_summary,
+                        state.kenari.freeModels.size,
+                        state.kenari.models.size,
+                    )
+                    else -> stringResource(R.string.kenari_subtitle)
+                },
+                connected = kenariConnected,
+                onClick = { showKenari = true },
+            )
+            state.kenariNotice?.let {
+                Text(it, style = OpenCodeTypography.bodySmall, color = colors.success)
+            }
+            state.kenariError?.takeIf { state.kenari == null }?.let {
+                Text(it, style = OpenCodeTypography.bodySmall, color = colors.warning)
             }
 
             Text(
@@ -291,6 +323,111 @@ fun ProvidersScreen(
             },
         )
     }
+
+    if (showKenari) {
+        KenariDialog(
+            busy = state.kenariBusy,
+            error = state.kenariError,
+            onDismiss = { showKenari = false },
+            onSubmit = { key, freeOnly ->
+                onConnectKenari(key, freeOnly)
+                showKenari = false
+            },
+        )
+    }
+}
+
+/**
+ * One key for both tiers. "Free only" is about the default model and the fallback
+ * provider list, not about the key: Kenari still requires a free key for `:free`
+ * models, it just does not require a top-up.
+ */
+@Composable
+private fun KenariDialog(
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSubmit: (String, Boolean) -> Unit,
+) {
+    val colors = OpenCodeTheme.colors
+    val spacing = OpenCodeTheme.tokens.spacing
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var key by remember { mutableStateOf("") }
+    var freeOnly by remember { mutableStateOf(true) }
+
+    LocalizedAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(stringResource(R.string.kenari_title), style = OpenCodeTypography.title, color = colors.onSurface)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text(
+                    stringResource(R.string.kenari_body),
+                    style = OpenCodeTypography.bodySmall,
+                    color = colors.onSurfaceMuted,
+                )
+                FormField(
+                    label = stringResource(R.string.kenari_key),
+                    placeholder = "kn-…",
+                    value = key,
+                    singleLine = true,
+                    secret = true,
+                ) { key = it }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.kenari_free_only),
+                            style = OpenCodeTypography.body,
+                            color = colors.onSurface,
+                        )
+                        Text(
+                            stringResource(R.string.kenari_free_only_body),
+                            style = OpenCodeTypography.bodySmall,
+                            color = colors.onSurfaceMuted,
+                        )
+                    }
+                    androidx.compose.material3.Switch(checked = freeOnly, onCheckedChange = { freeOnly = it })
+                }
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://kenari.id"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.kenari_get_key), color = colors.accent)
+                }
+                if (error != null) {
+                    Text(error, style = OpenCodeTypography.bodySmall, color = colors.danger)
+                }
+                if (busy) {
+                    Text(stringResource(R.string.kenari_connecting), style = OpenCodeTypography.bodySmall, color = colors.warning)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSubmit(key, freeOnly) },
+                enabled = key.isNotBlank() && !busy,
+            ) {
+                Text(
+                    stringResource(if (busy) R.string.kenari_connecting else R.string.kenari_connect),
+                    color = colors.accent,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel), color = colors.onSurfaceMuted) }
+        },
+    )
 }
 
 /** Filters the catalog as you type. */

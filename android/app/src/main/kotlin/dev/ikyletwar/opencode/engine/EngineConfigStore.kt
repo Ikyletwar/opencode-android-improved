@@ -3,6 +3,7 @@ package dev.ikyletwar.opencode.engine
 import android.util.Log
 import java.io.File
 import java.io.IOException
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -107,6 +108,76 @@ class EngineConfigStore(configHome: File) {
         return if (File(dir, "opencode.jsonc").exists()) WriteResult.Shadowed(id) else WriteResult.Saved(id)
     }
 
+    /**
+     * Installs an extra system-instruction file and registers it in `instructions`.
+     *
+     * The engine injects every path listed there as a synthetic message at the start
+     * of each session, which is how the model learns that `android_*` tools exist
+     * without the app having to replace the agent's own system prompt. Merged, never
+     * replaced: hand-written instruction paths survive.
+     */
+    @Throws(IOException::class)
+    fun installInstructions(fileName: String, content: String): File {
+        if (!dir.exists() && !dir.mkdirs()) throw IOException("Could not create ${dir.absolutePath}")
+        val target = File(dir, fileName)
+        if (!target.isFile || target.readText() != content) {
+            target.writeText(content)
+            target.setReadable(false, false); target.setReadable(true, true)
+        }
+
+        val root = readRoot() ?: JSONObject()
+        val list = root.optJSONArray("instructions") ?: JSONArray()
+        val present = (0 until list.length()).any { list.optString(it) == target.absolutePath }
+        if (!present) {
+            list.put(target.absolutePath)
+            root.put("instructions", list)
+            write(root)
+        }
+        return target
+    }
+
+    /**
+     * Grants or revokes the blanket permission rule for the device tools.
+     *
+     * Only `android_*` is touched. The rule sits in `permissions`, which the engine
+     * appends to every agent's own ruleset, so the dedicated tools no longer prompt
+     * while shell/file permissions stay exactly as the user set them.
+     */
+    @Throws(IOException::class)
+    fun setDevicePermissions(allow: Boolean) {
+        val root = readRoot() ?: JSONObject()
+        val existing = root.optJSONArray("permissions") ?: JSONArray()
+        val kept = JSONArray()
+        for (index in 0 until existing.length()) {
+            val rule = existing.optJSONObject(index) ?: continue
+            if (rule.optString("action") != DEVICE_PERMISSION_ACTION) kept.put(rule)
+        }
+        if (allow) {
+            kept.put(
+                JSONObject()
+                    .put("action", DEVICE_PERMISSION_ACTION)
+                    .put("resource", "*")
+                    .put("effect", "allow"),
+            )
+        }
+        if (kept.length() == 0) root.remove("permissions") else root.put("permissions", kept)
+        write(root)
+    }
+
+    /** Selects the model a new session starts on. */
+    @Throws(IOException::class)
+    fun setDefaultModel(providerID: String, modelID: String) {
+        val root = readRoot() ?: JSONObject()
+        root.put("model", JSONObject().put("providerID", providerID).put("model", modelID))
+        write(root)
+    }
+
+    /**
+     * True when a sibling `opencode.jsonc` exists. Config discovery picks the last
+     * existing candidate, so entries written here would be ignored.
+     */
+    fun isShadowed(): Boolean = File(dir, "opencode.jsonc").exists()
+
     private fun readRoot(): JSONObject? {
         if (!file.isFile) return null
         val text = file.readText()
@@ -149,6 +220,7 @@ class EngineConfigStore(configHome: File) {
         private const val TAG = "EngineConfig"
         private const val PACKAGE = "@opencode/ai/providers/openai-compatible"
         private const val INDENT = 2
+        private const val DEVICE_PERMISSION_ACTION = "android_*"
 
         /** Turns a display name into the provider key models get namespaced under. */
         fun slug(name: String): String {

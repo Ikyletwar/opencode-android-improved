@@ -6,6 +6,20 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--
+      Device control (Settings → Device control). QUERY_ALL_PACKAGES is what lets the
+      agent answer "which package is Chrome and what version is it"; without it Android
+      11+ only reveals a handful of visible packages. The app is sideloaded, so the
+      Play policy that restricts this permission does not apply.
+    -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!--
       The engine needs a real POSIX path, not a content:// URI, so the user's
       project directory has to be readable and writable directly. This is the
       storage decision recorded in handoff.md §3 (D2); it is why the app ships
@@ -59,6 +73,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Alarms and timers set by the agent ring through this receiver. -->
+        <receiver
+            android:name=".device.AlarmReceiver"
+            android:exported="false" />
 
         <!--
           specialUse rather than dataSync: dataSync is capped at 6 hours per 24 hours

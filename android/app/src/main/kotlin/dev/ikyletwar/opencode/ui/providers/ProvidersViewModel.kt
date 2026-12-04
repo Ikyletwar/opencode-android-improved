@@ -32,6 +32,12 @@ data class ProvidersUiState(
     val connected: String? = null,
     /** Transient result of deleting a key, which may have disconnected the provider. */
     val notice: String? = null,
+    /** Public Kenari catalogue, loaded without a key. Null while loading or on failure. */
+    val kenari: KenariCatalog.Catalog? = null,
+    val kenariLoading: Boolean = false,
+    val kenariError: String? = null,
+    val kenariBusy: Boolean = false,
+    val kenariNotice: String? = null,
 )
 
 /**
@@ -60,6 +66,7 @@ class ProvidersViewModel(
         _state.value = _state.value.copy(
             customProviders = runCatching { configStore.customProviders() }.getOrDefault(emptyList()),
         )
+        loadKenari()
         val h = api.handle() ?: return
         _state.value = _state.value.copy(loading = true, failure = null, failureKey = null)
         viewModelScope.launch { reload(h) }
@@ -180,6 +187,86 @@ class ProvidersViewModel(
         )
         refresh()
         restartEngine()
+    }
+
+    private fun loadKenari() {
+        if (_state.value.kenariLoading) return
+        _state.value = _state.value.copy(kenariLoading = true, kenariError = null)
+        viewModelScope.launch {
+            KenariCatalog.fetch()
+                .onSuccess { _state.value = _state.value.copy(kenari = it, kenariLoading = false) }
+                .onFailure {
+                    _state.value = _state.value.copy(
+                        kenariLoading = false,
+                        kenariError = it.message ?: "Could not load the Kenari catalogue",
+                    )
+                }
+        }
+    }
+
+    /**
+     * Connects Kenari with one `kn-` key. Free and paid models share that key; the
+     * switch only decides which default model and which subset of the catalogue the
+     * fallback config keeps.
+     */
+    fun connectKenari(key: String, freeOnly: Boolean) {
+        val trimmed = key.trim()
+        if (trimmed.isBlank()) return
+        val catalog = _state.value.kenari
+        val modelId = if (freeOnly) {
+            catalog?.freeModels?.firstOrNull { it.reasoning && it.tools }?.id
+                ?: catalog?.freeModels?.firstOrNull()?.id
+                ?: "glm-4-7-flash:free"
+        } else {
+            catalog?.defaultModel?.id ?: "deepseek-v4-1-flash"
+        }
+
+        _state.value = _state.value.copy(kenariBusy = true, kenariError = null, kenariNotice = null)
+        viewModelScope.launch {
+            when (val check = KenariCatalog.validate(trimmed, modelId)) {
+                is KenariCatalog.SaveResult.InvalidKey ->
+                    _state.value = _state.value.copy(kenariBusy = false, kenariError = check.message)
+                is KenariCatalog.SaveResult.Failed ->
+                    _state.value = _state.value.copy(kenariBusy = false, kenariError = check.message)
+                is KenariCatalog.SaveResult.Saved -> {
+                    var stored = false
+                    val h = api.handle()
+                    if (h != null) {
+                        stored = h.credentialStore.createKey("kenari", trimmed, "Kenari") is ApiResult.Success
+                    }
+                    if (!stored) {
+                        // Older engines may not list Kenari as an integration yet. The
+                        // OpenAI-compatible entry is the same API and always works.
+                        val models = (if (freeOnly) catalog?.freeModels else catalog?.models)
+                            ?.map { EngineConfigStore.ModelSpec(it.id, it.name) }
+                            ?: listOf(EngineConfigStore.ModelSpec(modelId))
+                        runCatching {
+                            configStore.putOpenAICompatible(
+                                id = "kenari",
+                                name = "Kenari",
+                                baseURL = KenariCatalog.BASE_URL,
+                                apiKey = trimmed,
+                                models = models,
+                            )
+                        }.onFailure {
+                            _state.value = _state.value.copy(
+                                kenariBusy = false,
+                                kenariError = it.message ?: "Could not write the Kenari provider",
+                            )
+                            return@launch
+                        }
+                    }
+                    runCatching { configStore.setDefaultModel("kenari", modelId) }
+                    _state.value = _state.value.copy(
+                        kenariBusy = false,
+                        kenariNotice = "Kenari connected · default $modelId",
+                        connected = "Kenari",
+                    )
+                    refresh()
+                    restartEngine()
+                }
+            }
+        }
     }
 
     private fun providerName(integrationID: String): String =

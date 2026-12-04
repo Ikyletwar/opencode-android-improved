@@ -13,6 +13,8 @@ import dev.ikyletwar.opencode.workspace.WorkspaceStore
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 /**
  * Owns the process supervisor for the app's lifetime.
@@ -55,6 +57,22 @@ class OpenCodeApplication : Application() {
     lateinit var engineApi: dev.ikyletwar.opencode.api.EngineApi
         private set
 
+    /** The engine's global config file, shared by providers, device permissions and instructions. */
+    lateinit var engineConfig: dev.ikyletwar.opencode.engine.EngineConfigStore
+        private set
+
+    lateinit var deviceActions: dev.ikyletwar.opencode.device.DeviceActions
+        private set
+
+    lateinit var deviceBridge: dev.ikyletwar.opencode.device.DeviceBridge
+        private set
+
+    /** Application-scoped so the bridge outlives the UI, like the engine itself. */
+    private val deviceScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() +
+            kotlinx.coroutines.Dispatchers.Main.immediate,
+    )
+
     /**
      * Session the user was last looking at.
      *
@@ -92,6 +110,28 @@ class OpenCodeApplication : Application() {
         // engine home. The engine's own state must not live inside the project.
         engineEnvironment = EngineEnvironment(filesDir, cacheDir) { workspaceStore.resolve() }
         val environment = engineEnvironment
+
+        engineConfig = dev.ikyletwar.opencode.engine.EngineConfigStore(engineEnvironment.configHome)
+        deviceActions = dev.ikyletwar.opencode.device.DeviceActions(this)
+        val registry = dev.ikyletwar.opencode.device.DeviceToolRegistry(deviceActions)
+        deviceBridge = dev.ikyletwar.opencode.device.DeviceBridge(registry, deviceScope)
+
+        // Written before the service starts so the engine reads them on its first
+        // launch, not after a restart. Both calls merge into the user's config.
+        runCatching {
+            dev.ikyletwar.opencode.device.DeviceInstructions.install(engineConfig)
+            engineConfig.setDevicePermissions(dev.ikyletwar.opencode.device.DeviceSettings.trusted(this))
+        }.onFailure { Log.w(TAG, "could not install device config: ${it.message}") }
+
+        deviceScope.launch {
+            engineStatus.collect { status ->
+                deviceBridge.update(
+                    credentials = status.credentials,
+                    workspace = workspaceStore.resolve().absolutePath,
+                    enabled = dev.ikyletwar.opencode.device.DeviceSettings.enabled(this@OpenCodeApplication),
+                )
+            }
+        }
 
         try {
             val binary = EngineBinary.resolve(nativeLibraryDir, filesDir)
@@ -154,6 +194,33 @@ class OpenCodeApplication : Application() {
     fun restartEngine() {
         Log.i(TAG, "restarting engine for config change")
         sendToService(EngineService.ACTION_RESTART)
+    }
+
+    /** Turns the device bridge on or off; no engine restart needed, the socket is the capability. */
+    fun setDeviceEnabled(enabled: Boolean) {
+        dev.ikyletwar.opencode.device.DeviceSettings.setEnabled(this, enabled)
+        syncDeviceBridge()
+    }
+
+    /**
+     * Grants or revokes the blanket `android_*` permission rule.
+     *
+     * The engine resolves permissions at plugin load, so a restart is what makes the
+     * new rule take effect for the next session. The bridge reconnects by itself.
+     */
+    fun setDeviceTrusted(trusted: Boolean) {
+        dev.ikyletwar.opencode.device.DeviceSettings.setTrusted(this, trusted)
+        runCatching { engineConfig.setDevicePermissions(trusted) }
+            .onFailure { Log.e(TAG, "could not write device permission rule", it) }
+        restartEngine()
+    }
+
+    fun syncDeviceBridge() {
+        deviceBridge.update(
+            credentials = engineStatus.value.credentials,
+            workspace = workspaceStore.resolve().absolutePath,
+            enabled = dev.ikyletwar.opencode.device.DeviceSettings.enabled(this),
+        )
     }
 
     /** Opens the system folder picker. The result arrives in the activity. */

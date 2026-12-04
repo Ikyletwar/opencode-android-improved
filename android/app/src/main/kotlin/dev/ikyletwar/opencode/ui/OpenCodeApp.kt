@@ -71,6 +71,7 @@ internal sealed interface Screen {
     data object Diagnostics : Screen
     data object About : Screen
     data object Mcp : Screen
+    data object Device : Screen
 }
 
 /**
@@ -83,7 +84,7 @@ internal sealed interface Screen {
 internal fun Screen.parent(): Screen = when (this) {
     is Screen.FileView, Screen.DiffList -> Screen.Files
     is Screen.Diff -> Screen.DiffList
-    Screen.Providers, Screen.About, Screen.Mcp -> Screen.Settings
+    Screen.Providers, Screen.About, Screen.Mcp, Screen.Device -> Screen.Settings
     else -> Screen.Chat
 }
 
@@ -121,7 +122,7 @@ fun OpenCodeApp(app: OpenCodeApplication) {
     val providersViewModel: ProvidersViewModel = viewModel(factory = viewModelFactory {
         ProvidersViewModel(
             api = app.engineApi,
-            configStore = dev.ikyletwar.opencode.engine.EngineConfigStore(app.engineEnvironment.configHome),
+            configStore = app.engineConfig,
             restartEngine = app::restartEngine,
         )
     })
@@ -323,6 +324,7 @@ fun OpenCodeApp(app: OpenCodeApplication) {
                 onProviders = { screen = Screen.Providers },
                 onAbout = { screen = Screen.About },
                 onMcp = { screen = Screen.Mcp },
+                onDevice = { screen = Screen.Device },
             )
 
             Screen.Mcp -> McpScreen(
@@ -330,6 +332,11 @@ fun OpenCodeApp(app: OpenCodeApplication) {
                 onBack = { screen = Screen.Settings },
                 onRefresh = mcpViewModel::load,
                 onToggle = mcpViewModel::toggle,
+            )
+
+            Screen.Device -> dev.ikyletwar.opencode.ui.device.DeviceScreen(
+                app = app,
+                onBack = { screen = Screen.Settings },
             )
 
             Screen.About -> AboutScreen(
@@ -348,6 +355,7 @@ fun OpenCodeApp(app: OpenCodeApplication) {
                 onSaveCustom = providersViewModel::saveCustomProvider,
                 onDeleteCredential = providersViewModel::deleteCredential,
                 onReplaceCredential = providersViewModel::replaceCredential,
+                onConnectKenari = providersViewModel::connectKenari,
             )
 
             Screen.Diagnostics -> DiagnosticsScreen(

@@ -219,6 +219,52 @@
     <string name="providers_field_models_hint">model-id = name shown in the picker</string>
     <string name="providers_save_restart">Save &amp; restart</string>
 
+    <!-- Kenari -->
+    <string name="kenari_section">Kenari</string>
+    <string name="kenari_subtitle">Free models plus paid models on one kn- key</string>
+    <string name="kenari_summary">%1$d free · %2$d models</string>
+    <string name="kenari_loading">Loading the public catalogue…</string>
+    <string name="kenari_title">Connect Kenari</string>
+    <string name="kenari_body">One kn- key reaches every model. Free models still need a free key; paid models use the same key and your IDR balance. The key is stored by the engine, never in the app.</string>
+    <string name="kenari_key">Kenari API key</string>
+    <string name="kenari_free_only">Free models only</string>
+    <string name="kenari_free_only_body">Pick a free default and keep only free models in the fallback provider list. You can switch later.</string>
+    <string name="kenari_get_key">Get a key at kenari.id</string>
+    <string name="kenari_connect">Connect</string>
+    <string name="kenari_connecting">Checking key…</string>
+
+    <!-- Device control -->
+    <string name="device_title">Device control</string>
+    <string name="device_intro">The agent gets tools named android_*: open apps, search the web, set alarms, inspect packages and /sdcard. Everything runs with this app\'s permissions, not root.</string>
+    <string name="device_enabled_title">Device tools</string>
+    <string name="device_enabled_body">Attach the android_* tools to the engine. Turning this off removes them from the model.</string>
+    <string name="device_trusted_title">Trusted mode</string>
+    <string name="device_trusted_body">Allow every android_* tool without a permission prompt. Only enable this if you trust the model with your phone.</string>
+    <string name="device_section_status">Status</string>
+    <string name="device_bridge">Bridge</string>
+    <string name="device_off">Off</string>
+    <string name="device_connected_tools">Connected · %1$d tools</string>
+    <string name="device_connecting">Connecting…</string>
+    <string name="device_disconnected">Not connected</string>
+    <string name="device_last_error">Last error</string>
+    <string name="device_section_permissions">Permissions</string>
+    <string name="device_perm_files">All-files access</string>
+    <string name="device_perm_notifications">Notifications</string>
+    <string name="device_perm_alarms">Alarms &amp; reminders</string>
+    <string name="device_perm_overlay">Display over other apps</string>
+    <string name="device_perm_accessibility">Accessibility service</string>
+    <string name="device_perm_granted">Granted</string>
+    <string name="device_perm_missing">Tap to grant</string>
+    <string name="device_permission_note">All-files is needed for /sdcard. Exact alarms arm timers without opening Clock. Display-over-other-apps helps the agent open apps while OpenCode is in the background. Accessibility is only needed to tap or type inside another app.</string>
+    <string name="device_section_tests">Test without the model</string>
+    <string name="device_test_chrome">Open Chrome</string>
+    <string name="device_test_search">Search Wikipedia</string>
+    <string name="device_test_timer">Set a 60-second timer</string>
+    <string name="device_test_info">Show device info</string>
+    <string name="device_test_storage">List /sdcard</string>
+    <string name="device_section_output">Result</string>
+    <string name="device_limits">Android does not let an ordinary app type into another app, toggle Wi-Fi silently, or inject touches without the accessibility service. Use URLs and search shortcuts for those requests; the agent will say when it needs accessibility.</string>
+
     <!-- Diagnostics. Field names (pid, baseUrl, filesDir) stay as they are: they are what a
          value is called in a bug report, and translating them makes the report unsearchable. -->
     <string name="diag_running">Running…</string>
@@ -304,6 +350,8 @@
     <string name="settings_section_tools">Tools</string>
     <string name="settings_mcp_title">MCP servers</string>
     <string name="settings_mcp_body">See which servers are connected, and connect or disconnect them.</string>
+    <string name="settings_device_title">Device control</string>
+    <string name="settings_device_body">Let the agent open apps, search, set alarms and inspect /sdcard, with a test console.</string>
     <string name="mcp_title">MCP servers</string>
     <string name="mcp_loading">Loading servers…</string>
     <string name="mcp_empty">No MCP servers are configured.\nAdd them under \"mcp\" in the engine config.</string>
