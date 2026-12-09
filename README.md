@@ -53,7 +53,10 @@ on `127.0.0.1`, and the only network traffic is the call to the model provider *
 | **Survives the swipe** | A foreground service keeps the engine alive when you leave the app or swipe it from recents. |
 | **Two languages, two themes** | English and Indonesian, switchable at runtime without leaving the screen. Dark and light themes. |
 | **Built-in diagnostics** | Engine state, log, runtime paths, and `git`/`rg` self-checks, so release builds can be debugged without `adb`. |
-| **Host MCP servers** | The agent gets three on-device servers: `android_*` (device + files), `android_ui_*` (tap, swipe, screenshot via accessibility) and `code_*` (QuickJS, shell, absolute filesystem, codegen). All off by default except `android_*`; an optional `root_*` server is never auto-allowed. |
+| **Host MCP servers** | The agent gets five on-device servers: `android_*` (device + files), `android_ui_*` (tap, swipe, screenshot via accessibility), `code_*` (QuickJS, shell, absolute filesystem, codegen), `web_*` (free web search and reading) and `python_*` (a real Python 3.11 interpreter). An optional `root_*` server is never auto-allowed. |
+| **Python interpreter** | Chaquopy embeds Python 3.11 with numpy, matplotlib, sympy, python-docx, openpyxl, python-pptx, fpdf2, pypdf, pillow, qrcode, requests and more. Ask for a chart, a spreadsheet or a PDF and the agent runs real code and writes the file to `/sdcard/Download/OpenCode`. Generated images preview in the chat; documents get Open and Share buttons. |
+| **Attach files** | Pick any document or image from the composer. It is copied into the project's `.opencode/attachments` folder and its path is sent to the agent, so it can read it with normal file tools. Video is not supported yet. |
+| **Global instruction and saved info** | One global system instruction plus a Gemini-style list of saved facts, both injected into every session and agent before project rules. The global instruction is marked highest priority, so project rules cannot contradict it. No length limit. |
 
 ### Not yet
 
@@ -182,8 +185,12 @@ The short version, for the app only (engine and tool binaries already staged):
 ```powershell
 cd android
 .\gradlew.bat :app:assembleDebug
-adb install -r app\build\outputs\apk\debug\app-arm64-v8a-debug.apk
+adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
+
+Chaquopy needs a Python 3.11 interpreter on the build machine that installs the
+bundled packages; the Gradle plugin finds it on `PATH` or falls back to `python3`.
+The APK is arm64-v8a only, because the Python runtime ships no 32-bit or x86 build.
 
 Building the engine and the `git`/`rg` binaries from scratch needs Bun, the Android NDK 29, and
 Rust. The complete walkthrough, including release signing, is in
