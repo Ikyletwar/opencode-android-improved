@@ -13,6 +13,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Per-gateway connect state, keyed by [GatewayCatalog.Provider.id]. */
+data class GatewayConnectState(
+    val busy: Boolean = false,
+    val error: String? = null,
+    val notice: String? = null,
+)
+
 data class ProvidersUiState(
     val integrations: List<IntegrationInfo> = emptyList(),
     /** Providers the app wrote to the engine's config file, not from its catalog. */
@@ -38,6 +45,8 @@ data class ProvidersUiState(
     val kenariError: String? = null,
     val kenariBusy: Boolean = false,
     val kenariNotice: String? = null,
+    /** AppVerse and TokenPortal connect state, keyed by provider id. */
+    val gateways: Map<String, GatewayConnectState> = emptyMap(),
 )
 
 /**
@@ -261,6 +270,72 @@ class ProvidersViewModel(
                         kenariBusy = false,
                         kenariNotice = "Kenari connected · default $modelId",
                         connected = "Kenari",
+                    )
+                    refresh()
+                    restartEngine()
+                }
+            }
+        }
+    }
+
+    private fun updateGateway(id: String, transform: (GatewayConnectState) -> GatewayConnectState) {
+        val current = _state.value.gateways[id] ?: GatewayConnectState()
+        _state.value = _state.value.copy(gateways = _state.value.gateways + (id to transform(current)))
+    }
+
+    /**
+     * Loads the provider's catalogue with the key, proves the key with a one-token
+     * completion, then writes a normal OpenAI-compatible provider and restarts the
+     * engine. AppVerse registers every model the endpoint returns; TokenPortal has
+     * already been filtered to the Unlimited whitelist by [GatewayCatalog.parse].
+     */
+    fun connectGateway(providerID: String, key: String) {
+        val provider = GatewayCatalog.providers.firstOrNull { it.id == providerID } ?: return
+        val trimmed = key.trim()
+        if (trimmed.isBlank()) return
+        _state.value = _state.value.copy(failure = null, failureKey = null, connected = null, notice = null)
+        updateGateway(providerID) { it.copy(busy = true, error = null, notice = null) }
+        viewModelScope.launch {
+            when (val result = GatewayCatalog.connect(provider, trimmed)) {
+                is GatewayCatalog.ConnectOutcome.Failure ->
+                    updateGateway(providerID) { it.copy(busy = false, error = result.message) }
+                is GatewayCatalog.ConnectOutcome.Success -> {
+                    val write = runCatching {
+                        configStore.putOpenAICompatible(
+                            id = provider.id,
+                            name = provider.name,
+                            baseURL = provider.baseURL,
+                            apiKey = trimmed,
+                            models = result.value.models.map { EngineConfigStore.ModelSpec(it.id, it.name) },
+                        )
+                    }
+                    val written = write.getOrNull()
+                    if (written == null) {
+                        updateGateway(providerID) {
+                            it.copy(
+                                busy = false,
+                                error = write.exceptionOrNull()?.message
+                                    ?: "Could not write the ${provider.name} provider",
+                            )
+                        }
+                        return@launch
+                    }
+                    runCatching { configStore.setDefaultModel(provider.id, result.value.defaultModelID) }
+                    updateGateway(providerID) {
+                        it.copy(
+                            busy = false,
+                            error = null,
+                            notice = "${provider.name} connected · ${result.value.models.size} models " +
+                                "· default ${result.value.defaultModelID}",
+                        )
+                    }
+                    _state.value = _state.value.copy(
+                        connected = provider.name,
+                        failureKey = if (written is EngineConfigStore.WriteResult.Shadowed) {
+                            R.string.providers_config_shadowed
+                        } else {
+                            null
+                        },
                     )
                     refresh()
                     restartEngine()

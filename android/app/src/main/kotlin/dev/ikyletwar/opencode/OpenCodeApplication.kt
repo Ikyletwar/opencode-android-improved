@@ -67,6 +67,29 @@ class OpenCodeApplication : Application() {
     lateinit var deviceBridge: dev.ikyletwar.opencode.device.DeviceBridge
         private set
 
+    /** Android UI automation actions; backed by the optional accessibility service. */
+    lateinit var uiActions: dev.ikyletwar.opencode.device.DeviceUiActions
+        private set
+
+    /** Code server actions (QuickJS, shell, absolute filesystem, templates). */
+    lateinit var codeActions: dev.ikyletwar.opencode.code.CodeActions
+        private set
+
+    /** Root server actions; probe-backed, never auto-enabled. */
+    lateinit var rootActions: dev.ikyletwar.opencode.root.RootActions
+        private set
+
+    /** Free web research (`web_*`): search, read a URL, news. */
+    lateinit var webBridge: dev.ikyletwar.opencode.web.WebBridge
+        private set
+
+    lateinit var pythonActions: dev.ikyletwar.opencode.python.PythonActions
+        private set
+
+    /** Aggregates all host MCP servers; the single source for UI status. */
+    lateinit var mcpHost: dev.ikyletwar.opencode.mcp.McpHost
+        private set
+
     /** Application-scoped so the bridge outlives the UI, like the engine itself. */
     private val deviceScope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() +
@@ -112,25 +135,93 @@ class OpenCodeApplication : Application() {
         val environment = engineEnvironment
 
         engineConfig = dev.ikyletwar.opencode.engine.EngineConfigStore(engineEnvironment.configHome)
+        dev.ikyletwar.opencode.code.CodeAudit.configure(filesDir)
         deviceActions = dev.ikyletwar.opencode.device.DeviceActions(this)
         val registry = dev.ikyletwar.opencode.device.DeviceToolRegistry(deviceActions)
         deviceBridge = dev.ikyletwar.opencode.device.DeviceBridge(registry, deviceScope)
+        uiActions = dev.ikyletwar.opencode.device.DeviceUiActions()
+        codeActions = dev.ikyletwar.opencode.code.CodeActions(
+            runtime = dev.ikyletwar.opencode.code.CodeRuntime(
+                File(engineEnvironment.root, "tools/bin"), filesDir,
+            ),
+            workspace = { workspaceStore.resolve() },
+        )
+        rootActions = dev.ikyletwar.opencode.root.RootActions {
+            dev.ikyletwar.opencode.code.CodeRuntime(
+                File(engineEnvironment.root, "tools/bin"), filesDir,
+            ).probeSu()
+        }
+        webBridge = dev.ikyletwar.opencode.web.WebBridge(
+            dev.ikyletwar.opencode.web.WebToolRegistry(dev.ikyletwar.opencode.web.WebFetch()),
+            deviceScope,
+        )
+        val pythonOutput = dev.ikyletwar.opencode.python.PythonOutput.directory(this)
+        pythonActions = dev.ikyletwar.opencode.python.PythonActions(
+            runtime = dev.ikyletwar.opencode.python.PythonRuntime(this, pythonOutput),
+            defaultOutputDir = pythonOutput,
+        )
+        mcpHost = dev.ikyletwar.opencode.mcp.McpHost(
+            bridges = listOf(
+                deviceBridge,
+                dev.ikyletwar.opencode.mcp.ClientMcpBridge(
+                    dev.ikyletwar.opencode.mcp.McpServers.ANDROID_UI,
+                    "Android UI automation",
+                    dev.ikyletwar.opencode.device.UiToolRegistry(uiActions),
+                    deviceScope,
+                ),
+                dev.ikyletwar.opencode.mcp.ClientMcpBridge(
+                    dev.ikyletwar.opencode.mcp.McpServers.CODE,
+                    "Code interpreter",
+                    dev.ikyletwar.opencode.code.CodeToolRegistry(codeActions),
+                    deviceScope,
+                ),
+                webBridge,
+                dev.ikyletwar.opencode.mcp.ClientMcpBridge(
+                    dev.ikyletwar.opencode.mcp.McpServers.PYTHON,
+                    "Python interpreter",
+                    dev.ikyletwar.opencode.python.PythonToolRegistry(pythonActions),
+                    deviceScope,
+                ),
+                dev.ikyletwar.opencode.mcp.ClientMcpBridge(
+                    dev.ikyletwar.opencode.mcp.McpServers.ROOT,
+                    "Root passthrough (optional)",
+                    dev.ikyletwar.opencode.root.RootToolRegistry(rootActions),
+                    deviceScope,
+                ),
+            ),
+            scope = deviceScope,
+        )
 
         // Written before the service starts so the engine reads them on its first
-        // launch, not after a restart. Both calls merge into the user's config.
+        // launch, not after a restart. Every call merges into the user's config.
         runCatching {
             dev.ikyletwar.opencode.device.DeviceInstructions.install(engineConfig)
-            engineConfig.setDevicePermissions(dev.ikyletwar.opencode.device.DeviceSettings.trusted(this))
+            dev.ikyletwar.opencode.web.WebInstructions.install(engineConfig)
+            dev.ikyletwar.opencode.python.PythonInstructions.install(engineConfig)
+            engineConfig.setPermission(
+                "android_*",
+                dev.ikyletwar.opencode.device.DeviceSettings.trusted(this),
+            )
+            engineConfig.setPermission(
+                "android_ui_*",
+                dev.ikyletwar.opencode.device.DeviceSettings.uiTrusted(this),
+            )
+            engineConfig.setPermission(
+                "code_*",
+                dev.ikyletwar.opencode.device.DeviceSettings.codeTrusted(this),
+            )
+            engineConfig.setPermission(
+                "web_*",
+                dev.ikyletwar.opencode.web.WebSettings.trusted(this),
+            )
+            engineConfig.setPermission(
+                "python_*",
+                dev.ikyletwar.opencode.python.PythonSettings.trusted(this),
+            )
         }.onFailure { Log.w(TAG, "could not install device config: ${it.message}") }
 
         deviceScope.launch {
-            engineStatus.collect { status ->
-                deviceBridge.update(
-                    credentials = status.credentials,
-                    workspace = workspaceStore.resolve().absolutePath,
-                    enabled = dev.ikyletwar.opencode.device.DeviceSettings.enabled(this@OpenCodeApplication),
-                )
-            }
+            engineStatus.collect { status -> syncDeviceBridge(status.credentials) }
         }
 
         try {
@@ -202,24 +293,81 @@ class OpenCodeApplication : Application() {
         syncDeviceBridge()
     }
 
+    /** Turns the `android_ui` server on or off without touching the other sockets. */
+    fun setUiEnabled(enabled: Boolean) {
+        dev.ikyletwar.opencode.device.DeviceSettings.setUiEnabled(this, enabled)
+        syncDeviceBridge()
+    }
+
+    /** Turns the `code` server on or off without touching the other sockets. */
+    fun setCodeEnabled(enabled: Boolean) {
+        dev.ikyletwar.opencode.device.DeviceSettings.setCodeEnabled(this, enabled)
+        syncDeviceBridge()
+    }
+
+    /** Turns the `web` server on or off without touching the other sockets. */
+    fun setWebEnabled(enabled: Boolean) {
+        dev.ikyletwar.opencode.web.WebSettings.setEnabled(this, enabled)
+        syncDeviceBridge()
+    }
+
     /**
-     * Grants or revokes the blanket `android_*` permission rule.
+     * Grants or revokes a tool prefix permission rule.
      *
      * The engine resolves permissions at plugin load, so a restart is what makes the
-     * new rule take effect for the next session. The bridge reconnects by itself.
+     * new rule take effect for the next session. Bridge reconnects by itself. `root_*`
+     * is never passed here: root never gets an allow rule.
      */
-    fun setDeviceTrusted(trusted: Boolean) {
-        dev.ikyletwar.opencode.device.DeviceSettings.setTrusted(this, trusted)
-        runCatching { engineConfig.setDevicePermissions(trusted) }
-            .onFailure { Log.e(TAG, "could not write device permission rule", it) }
+    private fun setPermission(action: String, trusted: Boolean) {
+        runCatching { engineConfig.setPermission(action, trusted) }
+            .onFailure { Log.e(TAG, "could not write permission rule for $action", it) }
         restartEngine()
     }
 
-    fun syncDeviceBridge() {
-        deviceBridge.update(
-            credentials = engineStatus.value.credentials,
+    /** Grants or revokes the blanket `android_*` permission rule. */
+    fun setDeviceTrusted(trusted: Boolean) {
+        dev.ikyletwar.opencode.device.DeviceSettings.setTrusted(this, trusted)
+        setPermission("android_*", trusted)
+    }
+
+    fun setUiTrusted(trusted: Boolean) {
+        dev.ikyletwar.opencode.device.DeviceSettings.setUiTrusted(this, trusted)
+        setPermission("android_ui_*", trusted)
+    }
+
+    fun setCodeTrusted(trusted: Boolean) {
+        dev.ikyletwar.opencode.device.DeviceSettings.setCodeTrusted(this, trusted)
+        setPermission("code_*", trusted)
+    }
+
+    /** Grants or revokes the blanket `web_*` permission rule. */
+    fun setWebTrusted(trusted: Boolean) {
+        dev.ikyletwar.opencode.web.WebSettings.setTrusted(this, trusted)
+        setPermission("web_*", trusted)
+    }
+
+    private fun enabledServers(): Map<String, Boolean> = mapOf(
+        dev.ikyletwar.opencode.mcp.McpServers.ANDROID to
+            dev.ikyletwar.opencode.device.DeviceSettings.enabled(this),
+        dev.ikyletwar.opencode.mcp.McpServers.ANDROID_UI to
+            dev.ikyletwar.opencode.device.DeviceSettings.uiEnabled(this),
+        dev.ikyletwar.opencode.mcp.McpServers.CODE to
+            dev.ikyletwar.opencode.device.DeviceSettings.codeEnabled(this),
+        dev.ikyletwar.opencode.mcp.McpServers.WEB to
+            dev.ikyletwar.opencode.web.WebSettings.enabled(this),
+        dev.ikyletwar.opencode.mcp.McpServers.PYTHON to
+            dev.ikyletwar.opencode.python.PythonSettings.enabled(this),
+        // Root is always off in Phase 1 and never auto-allowed.
+        dev.ikyletwar.opencode.mcp.McpServers.ROOT to false,
+    )
+
+    fun syncDeviceBridge() = syncDeviceBridge(engineStatus.value.credentials)
+
+    private fun syncDeviceBridge(credentials: dev.ikyletwar.opencode.core.engine.EngineCredentials?) {
+        mcpHost.update(
+            credentials = credentials,
             workspace = workspaceStore.resolve().absolutePath,
-            enabled = dev.ikyletwar.opencode.device.DeviceSettings.enabled(this),
+            enabled = enabledServers(),
         )
     }
 

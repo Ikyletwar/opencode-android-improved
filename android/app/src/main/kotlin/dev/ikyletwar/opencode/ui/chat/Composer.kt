@@ -2,11 +2,15 @@ package dev.ikyletwar.opencode.ui.chat
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import java.io.File
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -61,6 +65,7 @@ fun Composer(
     busy: Boolean,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    workspacePath: String? = null,
     controls: @Composable () -> Unit = {},
 ) {
     val colors = OpenCodeTheme.colors
@@ -69,6 +74,34 @@ fun Composer(
 
     val canSend = enabled && value.isNotBlank() && !busy
     val shape = RoundedCornerShape(20.dp)
+    val context = LocalContext.current
+    val attachLabel = stringResource(R.string.composer_attach)
+    val attachFailed = stringResource(R.string.composer_attach_failed)
+    val videoUnsupported = stringResource(R.string.composer_attach_video)
+
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val workspace = workspacePath
+        if (workspace.isNullOrBlank()) {
+            Toast.makeText(context, attachFailed, Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+        var skippedVideo = false
+        val paths = uris.mapNotNull { uri ->
+            if (context.contentResolver.getType(uri)?.startsWith("video/") == true) {
+                skippedVideo = true
+                null
+            } else {
+                copyAttachment(context, uri, File(workspace))
+            }
+        }
+        if (paths.isEmpty()) {
+            Toast.makeText(context, if (skippedVideo) videoUnsupported else attachFailed, Toast.LENGTH_SHORT).show()
+        } else {
+            onValueChange(appendAttachments(value, paths))
+            if (skippedVideo) Toast.makeText(context, videoUnsupported, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -121,6 +154,15 @@ fun Composer(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) { controls() }
+
+            if (enabled && !busy) {
+                SquareButton(
+                    description = attachLabel,
+                    onClick = { pickFiles.launch("*/*") },
+                ) {
+                    GlyphIcon(Glyph.File, tint = colors.onSurfaceMuted, size = 21.dp)
+                }
+            }
 
             // Dictation is offered only while there is nothing typed to send.
             if (enabled && !busy && value.isEmpty()) {
@@ -219,4 +261,40 @@ private fun ActionButton(busy: Boolean, canSend: Boolean, onClick: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * Copies a picked `content://` document into the workspace.
+ *
+ * The engine and the model work with POSIX paths, not content URIs, so a picked
+ * file is materialized once at attach time. `.opencode/attachments` is inside the
+ * project so the agent can also open it with its normal file tools.
+ */
+private fun copyAttachment(context: Context, uri: Uri, workspace: File): String? = runCatching {
+    val resolver = context.contentResolver
+    val display = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    val base = (display ?: "file")
+        .substringAfterLast('/')
+        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        .take(80)
+        .ifBlank { "file" }
+    val dir = File(workspace, ".opencode/attachments").apply { mkdirs() }
+    val target = File(dir, "${System.currentTimeMillis()}-$base")
+    resolver.openInputStream(uri)?.use { input ->
+        target.outputStream().use { output -> input.copyTo(output) }
+    } ?: return null
+    if (target.length() == 0L) {
+        target.delete()
+        return null
+    }
+    target.absolutePath
+}.getOrNull()
+
+/** Appends attachment paths as plain prompt text so the engine sees real files. */
+private fun appendAttachments(current: String, paths: List<String>): String {
+    val block = "Attached files:\n" + paths.joinToString("\n") { "- $it" }
+    return if (current.isBlank()) block else current.trimEnd() + "\n\n" + block
 }

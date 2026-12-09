@@ -31,15 +31,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ikyletwar.opencode.OpenCodeApplication
 import dev.ikyletwar.opencode.R
+import dev.ikyletwar.opencode.core.design.OpenCodeColors
 import dev.ikyletwar.opencode.core.design.OpenCodeTheme
 import dev.ikyletwar.opencode.core.design.OpenCodeTypography
 import dev.ikyletwar.opencode.device.DeviceSettings
+import dev.ikyletwar.opencode.mcp.ClientMcpBridge.Status
+import dev.ikyletwar.opencode.mcp.McpServers
 import dev.ikyletwar.opencode.ui.CardGroup
 import dev.ikyletwar.opencode.ui.Glyph
 import dev.ikyletwar.opencode.ui.IconBadge
 import dev.ikyletwar.opencode.ui.RowDivider
 import dev.ikyletwar.opencode.ui.ScreenScaffold
 import dev.ikyletwar.opencode.ui.TextAction
+import dev.ikyletwar.opencode.web.WebSettings
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -58,9 +62,16 @@ fun DeviceScreen(app: OpenCodeApplication, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val status by app.deviceBridge.status.collectAsState()
+    val hostStatus by app.mcpHost.statuses.collectAsState()
 
     var enabled by remember { mutableStateOf(DeviceSettings.enabled(context)) }
+    var uiEnabled by remember { mutableStateOf(DeviceSettings.uiEnabled(context)) }
+    var codeEnabled by remember { mutableStateOf(DeviceSettings.codeEnabled(context)) }
+    var webEnabled by remember { mutableStateOf(WebSettings.enabled(context)) }
     var trusted by remember { mutableStateOf(DeviceSettings.trusted(context)) }
+    var uiTrusted by remember { mutableStateOf(DeviceSettings.uiTrusted(context)) }
+    var codeTrusted by remember { mutableStateOf(DeviceSettings.codeTrusted(context)) }
+    var webTrusted by remember { mutableStateOf(WebSettings.trusted(context)) }
     var output by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
@@ -73,6 +84,18 @@ fun DeviceScreen(app: OpenCodeApplication, onBack: () -> Unit) {
         scope.launch {
             val result = app.deviceBridge.execute(name, args)
             output = (if (result.isError) "ERROR: " else "") + result.text
+            busy = false
+        }
+    }
+
+    fun runHostTool(server: String, name: String, args: JSONObject = JSONObject()) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val bridge = app.mcpHost.bridges.firstOrNull { it.serverName == server }
+            val result = bridge?.execute(name, args)
+            output = if (result == null) "ERROR: server $server is not available" else
+                (if (result.isError) "ERROR: " else "") + result.text
             busy = false
         }
     }
@@ -123,6 +146,36 @@ fun DeviceScreen(app: OpenCodeApplication, onBack: () -> Unit) {
                     trusted = value
                     app.setDeviceTrusted(value)
                 }
+                RowDivider(inset = spacing.md + 36.dp + spacing.md)
+                ToggleRow(
+                    glyph = Glyph.Bot,
+                    title = stringResource(R.string.device_ui_enabled_title),
+                    subtitle = stringResource(R.string.device_ui_enabled_body),
+                    checked = uiEnabled,
+                ) { value ->
+                    uiEnabled = value
+                    app.setUiEnabled(value)
+                }
+                RowDivider(inset = spacing.md + 36.dp + spacing.md)
+                ToggleRow(
+                    glyph = Glyph.Bot,
+                    title = stringResource(R.string.device_code_enabled_title),
+                    subtitle = stringResource(R.string.device_code_enabled_body),
+                    checked = codeEnabled,
+                ) { value ->
+                    codeEnabled = value
+                    app.setCodeEnabled(value)
+                }
+                RowDivider(inset = spacing.md + 36.dp + spacing.md)
+                ToggleRow(
+                    glyph = Glyph.Globe,
+                    title = stringResource(R.string.device_web_enabled_title),
+                    subtitle = stringResource(R.string.device_web_enabled_body),
+                    checked = webEnabled,
+                ) { value ->
+                    webEnabled = value
+                    app.setWebEnabled(value)
+                }
             }
 
             Section(stringResource(R.string.device_section_status))
@@ -145,6 +198,75 @@ fun DeviceScreen(app: OpenCodeApplication, onBack: () -> Unit) {
                 status.lastError?.takeIf { it.isNotBlank() }?.let {
                     RowDivider(inset = spacing.md)
                     InfoRow(label = stringResource(R.string.device_last_error), value = it, color = colors.danger)
+                }
+            }
+
+            Section(stringResource(R.string.device_section_servers))
+            CardGroup {
+                ServerRow(
+                    name = stringResource(R.string.device_server_android),
+                    status = hostStatus[McpServers.ANDROID],
+                    colors = colors,
+                )
+                RowDivider(inset = spacing.md)
+                ServerRow(
+                    name = stringResource(R.string.device_server_ui),
+                    status = hostStatus[McpServers.ANDROID_UI],
+                    colors = colors,
+                )
+                RowDivider(inset = spacing.md)
+                ServerRow(
+                    name = stringResource(R.string.device_server_code),
+                    status = hostStatus[McpServers.CODE],
+                    colors = colors,
+                )
+                RowDivider(inset = spacing.md)
+                ServerRow(
+                    name = stringResource(R.string.device_server_web),
+                    status = hostStatus[McpServers.WEB],
+                    colors = colors,
+                )
+                RowDivider(inset = spacing.md)
+                ServerRow(
+                    name = stringResource(R.string.device_server_python),
+                    status = hostStatus[McpServers.PYTHON],
+                    colors = colors,
+                )
+                RowDivider(inset = spacing.md)
+                ServerRow(
+                    name = stringResource(R.string.device_server_root),
+                    status = hostStatus[McpServers.ROOT],
+                    colors = colors,
+                )
+                RowDivider(inset = spacing.md + 36.dp + spacing.md)
+                ToggleRow(
+                    glyph = Glyph.Check,
+                    title = stringResource(R.string.device_ui_trusted_title),
+                    subtitle = stringResource(R.string.device_ui_trusted_body),
+                    checked = uiTrusted,
+                ) { value ->
+                    uiTrusted = value
+                    app.setUiTrusted(value)
+                }
+                RowDivider(inset = spacing.md + 36.dp + spacing.md)
+                ToggleRow(
+                    glyph = Glyph.Check,
+                    title = stringResource(R.string.device_code_trusted_title),
+                    subtitle = stringResource(R.string.device_code_trusted_body),
+                    checked = codeTrusted,
+                ) { value ->
+                    codeTrusted = value
+                    app.setCodeTrusted(value)
+                }
+                RowDivider(inset = spacing.md + 36.dp + spacing.md)
+                ToggleRow(
+                    glyph = Glyph.Check,
+                    title = stringResource(R.string.device_web_trusted_title),
+                    subtitle = stringResource(R.string.device_web_trusted_body),
+                    checked = webTrusted,
+                ) { value ->
+                    webTrusted = value
+                    app.setWebTrusted(value)
                 }
             }
 
@@ -197,6 +319,26 @@ fun DeviceScreen(app: OpenCodeApplication, onBack: () -> Unit) {
                     runTool("web_search", JSONObject().put("query", "wikipedia"))
                 }
                 RowDivider(inset = spacing.md)
+                ActionRow(stringResource(R.string.device_test_web_search), webEnabled && !busy) {
+                    runHostTool(McpServers.WEB, "search", JSONObject().put("query", "OpenCode AI coding agent"))
+                }
+                RowDivider(inset = spacing.md)
+                ActionRow(stringResource(R.string.device_test_web_read), webEnabled && !busy) {
+                    runHostTool(
+                        McpServers.WEB,
+                        "read_url",
+                        JSONObject().put("url", "https://example.com").put("max_chars", 2000),
+                    )
+                }
+                RowDivider(inset = spacing.md)
+                ActionRow(stringResource(R.string.device_test_web_news), webEnabled && !busy) {
+                    runHostTool(
+                        McpServers.WEB,
+                        "news_search",
+                        JSONObject().put("query", "Android").put("max_results", 3),
+                    )
+                }
+                RowDivider(inset = spacing.md)
                 ActionRow(stringResource(R.string.device_test_timer), enabled && !busy) {
                     runTool("set_timer", JSONObject().put("seconds", 60).put("label", "OpenCode test"))
                 }
@@ -207,6 +349,18 @@ fun DeviceScreen(app: OpenCodeApplication, onBack: () -> Unit) {
                 RowDivider(inset = spacing.md)
                 ActionRow(stringResource(R.string.device_test_storage), enabled && !busy) {
                     runTool("storage_list", JSONObject().put("path", "/sdcard").put("limit", 30))
+                }
+                RowDivider(inset = spacing.md)
+                ActionRow(stringResource(R.string.device_test_ui_tree), uiEnabled && !busy) {
+                    runHostTool(McpServers.ANDROID_UI, "tree")
+                }
+                RowDivider(inset = spacing.md)
+                ActionRow(stringResource(R.string.device_test_run_js), codeEnabled && !busy) {
+                    runHostTool(McpServers.CODE, "run_js", JSONObject().put("code", "console.log(1+1)"))
+                }
+                RowDivider(inset = spacing.md)
+                ActionRow(stringResource(R.string.device_test_fs_list), codeEnabled && !busy) {
+                    runHostTool(McpServers.CODE, "fs_list", JSONObject().put("path", "/sdcard").put("limit", 30))
                 }
             }
 
@@ -247,6 +401,47 @@ private fun Section(title: String) {
             bottom = OpenCodeTheme.tokens.spacing.sm,
         ),
     )
+}
+
+@Composable
+private fun ServerRow(
+    name: String,
+    status: Status?,
+    colors: OpenCodeColors,
+) {
+    val spacing = OpenCodeTheme.tokens.spacing
+    val value = when {
+        status == null -> stringResource(R.string.device_server_not_available)
+        !status.enabled -> stringResource(R.string.device_off)
+        status.connected -> stringResource(R.string.device_connected_tools, status.toolCount)
+        status.connecting -> stringResource(R.string.device_connecting)
+        else -> status.lastError?.takeIf { it.isNotBlank() } ?: stringResource(R.string.device_disconnected)
+    }
+    val color = when {
+        status == null || !status.enabled -> colors.onSurfaceFaint
+        status.connected -> colors.success
+        status.lastError != null -> colors.danger
+        else -> colors.warning
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(horizontal = spacing.md, vertical = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, style = OpenCodeTypography.bodySmall, color = colors.onSurfaceMuted)
+        Text(
+            text = value,
+            style = OpenCodeTypography.bodySmall,
+            color = color,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = spacing.md),
+        )
+    }
 }
 
 @Composable

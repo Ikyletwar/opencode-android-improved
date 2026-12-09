@@ -89,3 +89,34 @@ if ($ToolsDir) {
 else {
     Write-Warning "no -ToolsDir given: `git` and `rg` will be missing from the APK, so VCS and ripgrep-backed search stay broken (handoff.md §2.31)"
 }
+
+# QuickJS is optional. It is built separately by build-qjs.ps1 into .cache/qjs/<abi>/qjs.
+# A missing binary is a warning, not a build failure: CodeRuntime.runJs() then
+# reports an honest isError instead of faking interpreter capability (PRD §3, §5).
+$qjsFrom = Join-Path $RepoRoot ".cache/qjs/$Abi/qjs"
+if (Test-Path $qjsFrom) {
+    $qjsTo = Join-Path $dest "libqjs.so"
+    Copy-Item $qjsFrom $qjsTo -Force
+    $qjsBytes = [System.IO.File]::ReadAllBytes($qjsTo)
+    $qjsMachine = [BitConverter]::ToUInt16($qjsBytes, 18)
+    if ($qjsMachine -ne $expected) {
+        throw "architecture mismatch: $qjsTo reports e_machine=0x$('{0:X2}' -f $qjsMachine), expected 0x$('{0:X2}' -f $expected) for $Abi"
+    }
+    $phoff = [BitConverter]::ToUInt64($qjsBytes, 32)
+    $phentsize = [BitConverter]::ToUInt16($qjsBytes, 54)
+    $phnum = [BitConverter]::ToUInt16($qjsBytes, 56)
+    for ($i = 0; $i -lt $phnum; $i++) {
+        $o = [int]$phoff + $i * $phentsize
+        if ([BitConverter]::ToUInt32($qjsBytes, $o) -eq 1) {
+            $align = [BitConverter]::ToUInt64($qjsBytes, $o + 48)
+            if ($align -lt 0x4000) {
+                throw "$qjsTo has a PT_LOAD segment with p_align=0x$('{0:X}' -f $align); needs 0x4000 for 16 KB page sizes"
+            }
+        }
+    }
+    $qjsMb = [math]::Round($qjsBytes.Length / 1MB, 2)
+    Write-Host "staged $Abi qjs -> $qjsTo ($qjsMb MB, 16 KB aligned)"
+}
+else {
+    Write-Warning "no qjs binary at $qjsFrom: code_run_js will return isError until build-qjs.ps1 has been run"
+}

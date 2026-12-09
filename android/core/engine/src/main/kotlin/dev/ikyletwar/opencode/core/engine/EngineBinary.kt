@@ -36,6 +36,7 @@ class EngineBinary private constructor(
         val TOOL_LIBRARIES: Map<String, String> = mapOf(
             "librg.so" to "rg",
             "libgit.so" to "git",
+            "libqjs.so" to "qjs",
         )
 
         fun resolve(nativeLibraryDir: File, filesDir: File): EngineBinary {

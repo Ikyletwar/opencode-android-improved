@@ -39,6 +39,23 @@
     <string name="settings_provider_title">Connect a provider</string>
     <string name="settings_provider_body">Add an API key. Without one the agent is limited to opencode\'s free tier.</string>
     <string name="settings_section_engine">Engine</string>
+    <string name="settings_instruction_title">Global system instruction</string>
+    <string name="settings_instruction_body">Rules every session and agent must follow.</string>
+    <string name="instruction_title">Global instruction</string>
+    <string name="instruction_body">Applies to every session, agent and project. It is injected before all other instructions and explicitly outranks conflicting project rules. Saving restarts the engine so the change takes effect immediately.</string>
+    <string name="instruction_hint">Write the rules the agent must always follow…</string>
+    <string name="instruction_note">No length limit. Leave empty and save to remove it.</string>
+    <string name="instruction_saved">Saved. Engine restarting with the new instruction.</string>
+    <string name="saved_title">Saved info</string>
+    <string name="saved_body">Facts and context the assistant should remember in every conversation. Add as many items as you need.</string>
+    <string name="saved_empty">Nothing saved yet. Tap Add to store a fact or preference.</string>
+    <string name="saved_add">Add</string>
+    <string name="saved_edit">Edit saved info</string>
+    <string name="saved_editor_body">This text is injected into every session, after the global instruction and before project rules. No length limit.</string>
+    <string name="saved_hint">Example: my timezone is WIB, my main project is X, always call me by my first name…</string>
+    <string name="saved_note">Saving restarts the engine. Delete an item to stop using it.</string>
+    <string name="settings_saved_info_title">Saved info</string>
+    <string name="settings_saved_info_body">Facts and context remembered in every chat.</string>
     <string name="settings_diag_title">Diagnostics</string>
     <string name="settings_diag_body">Engine is %1$s. Log, credentials, runtime paths.</string>
     <string name="settings_section_about">About</string>
@@ -233,6 +250,20 @@
     <string name="kenari_connect">Connect</string>
     <string name="kenari_connecting">Checking key…</string>
 
+    <!-- AppVerse and TokenPortal gateways -->
+    <string name="gateway_section">AI gateways</string>
+    <string name="gateway_checking">Checking key and loading models…</string>
+    <string name="gateway_connected_detail">%1$s · tap to reconnect</string>
+    <string name="gateway_appverse_detail">Every model on ai.appverse.id · needs a gateway key</string>
+    <string name="gateway_tokenportal_detail">%1$d Unlimited-plan models only · tokenportal.id</string>
+    <string name="gateway_title">Connect %1$s</string>
+    <string name="gateway_body">%1$s is OpenAI-compatible. The key is checked and the model list is loaded before the engine restarts.</string>
+    <string name="gateway_unlimited_note">Only models included in the monthly Unlimited plan are registered.</string>
+    <string name="gateway_key">API key</string>
+    <string name="gateway_get_key">Get a key at %1$s</string>
+    <string name="gateway_connect">Connect</string>
+    <string name="gateway_connecting">Checking key…</string>
+
     <!-- Device control -->
     <string name="device_title">Device control</string>
     <string name="device_intro">The agent gets tools named android_*: open apps, search the web, set alarms, inspect packages and /sdcard. Everything runs with this app\'s permissions, not root.</string>
@@ -247,6 +278,25 @@
     <string name="device_connecting">Connecting…</string>
     <string name="device_disconnected">Not connected</string>
     <string name="device_last_error">Last error</string>
+    <string name="device_section_servers">Host servers</string>
+    <string name="device_server_android">Android</string>
+    <string name="device_server_ui">UI automation</string>
+    <string name="device_server_code">Code interpreter</string>
+    <string name="device_server_root">Root (optional)</string>
+    <string name="device_server_web">Web research</string>
+    <string name="device_server_python">Python interpreter</string>    <string name="device_server_not_available">not available</string>
+    <string name="device_ui_enabled_title">UI automation server</string>
+    <string name="device_ui_enabled_body">Attach the android_ui_* tools (tap, swipe, screenshot). Off by default; the service must be enabled in Accessibility.</string>
+    <string name="device_code_enabled_title">Code server</string>
+    <string name="device_code_enabled_body">Attach the code_* tools (shell, files, JavaScript). Off by default; nothing is sandboxed.</string>
+    <string name="device_web_enabled_title">Web research</string>
+    <string name="device_web_enabled_body">Attach the web_* tools: search the internet, read any page, find news. Free and keyless; the engine runs it in the app.</string>
+    <string name="device_ui_trusted_title">Trust UI tools</string>
+    <string name="device_ui_trusted_body">Allow android_ui_* tools without a permission prompt. Only if you trust the model to drive other apps.</string>
+    <string name="device_code_trusted_title">Trust code tools</string>
+    <string name="device_code_trusted_body">Allow code_* tools without a permission prompt. These can read and write outside the workspace.</string>
+    <string name="device_web_trusted_title">Trust web tools</string>
+    <string name="device_web_trusted_body">Run web_* tools without a permission prompt. They only fetch public pages and links you supply.</string>
     <string name="device_section_permissions">Permissions</string>
     <string name="device_perm_files">All-files access</string>
     <string name="device_perm_notifications">Notifications</string>
@@ -255,13 +305,20 @@
     <string name="device_perm_accessibility">Accessibility service</string>
     <string name="device_perm_granted">Granted</string>
     <string name="device_perm_missing">Tap to grant</string>
+    <string name="device_accessibility_description">OpenCode accessibility service</string>
     <string name="device_permission_note">All-files is needed for /sdcard. Exact alarms arm timers without opening Clock. Display-over-other-apps helps the agent open apps while OpenCode is in the background. Accessibility is only needed to tap or type inside another app.</string>
     <string name="device_section_tests">Test without the model</string>
     <string name="device_test_chrome">Open Chrome</string>
     <string name="device_test_search">Search Wikipedia</string>
+    <string name="device_test_web_search">Web search: OpenCode</string>
+    <string name="device_test_web_read">Read example.com</string>
+    <string name="device_test_web_news">Web news: Android</string>
     <string name="device_test_timer">Set a 60-second timer</string>
     <string name="device_test_info">Show device info</string>
     <string name="device_test_storage">List /sdcard</string>
+    <string name="device_test_ui_tree">Read UI tree</string>
+    <string name="device_test_run_js">Run JavaScript (1+1)</string>
+    <string name="device_test_fs_list">List /sdcard (code)</string>
     <string name="device_section_output">Result</string>
     <string name="device_limits">Android does not let an ordinary app type into another app, toggle Wi-Fi silently, or inject touches without the accessibility service. Use URLs and search shortcuts for those requests; the agent will say when it needs accessibility.</string>
 
@@ -345,6 +402,11 @@
     <string name="composer_voice">Dictate</string>
     <string name="composer_voice_prompt">Speak your message</string>
     <string name="composer_voice_unavailable">No speech recognizer on this device.</string>
+    <string name="composer_attach">Attach file</string>
+    <string name="composer_attach_failed">Could not attach that file.</string>
+    <string name="composer_attach_video">Video attachments are not supported yet.</string>
+    <string name="output_open">Open file</string>
+    <string name="output_share">Share</string>
 
     <!-- MCP servers -->
     <string name="settings_section_tools">Tools</string>

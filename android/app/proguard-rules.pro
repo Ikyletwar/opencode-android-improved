@@ -4,3 +4,8 @@
 # Readable stack traces in bug reports; the mapping file still reverses the names.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# The accessibility service is referenced from the manifest and bound by Android;
+# keep it (and its config) intact in release builds.
+-keep class dev.ikyletwar.opencode.device.DeviceAccessibilityService { *; }
+-keep class dev.ikyletwar.opencode.device.AccessibilityBridge { *; }

@@ -61,6 +61,7 @@ fun ProvidersScreen(
     onDeleteCredential: (String, String) -> Unit,
     onReplaceCredential: (String, String, String) -> Unit,
     onConnectKenari: (String, Boolean) -> Unit,
+    onConnectGateway: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpenCodeTheme.colors
@@ -72,6 +73,7 @@ fun ProvidersScreen(
     var confirmDelete by remember { mutableStateOf<Pair<IntegrationInfo, CredentialRow>?>(null) }
     var showCustomForm by remember { mutableStateOf(false) }
     var showKenari by remember { mutableStateOf(false) }
+    var gatewayFor by remember { mutableStateOf<GatewayCatalog.Provider?>(null) }
     var query by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { onRefresh() }
@@ -159,6 +161,35 @@ fun ProvidersScreen(
             }
             state.kenariError?.takeIf { state.kenari == null }?.let {
                 Text(it, style = OpenCodeTypography.bodySmall, color = colors.warning)
+            }
+
+            Text(
+                stringResource(R.string.gateway_section).uppercase(),
+                style = OpenCodeTypography.label,
+                color = colors.onSurfaceFaint,
+            )
+            GatewayCatalog.providers.forEach { provider ->
+                val gateway = state.gateways[provider.id] ?: GatewayConnectState()
+                val gatewayConnected = state.customProviders.any { it.id == provider.id }
+                ProviderRow(
+                    name = provider.name,
+                    detail = when {
+                        gateway.busy -> stringResource(R.string.gateway_checking)
+                        gateway.error != null -> gateway.error.orEmpty()
+                        gateway.notice != null -> gateway.notice.orEmpty()
+                        gatewayConnected -> stringResource(
+                            R.string.gateway_connected_detail,
+                            provider.baseURL,
+                        )
+                        provider.unlimitedOnly -> stringResource(
+                            R.string.gateway_tokenportal_detail,
+                            GatewayCatalog.UNLIMITED_MODEL_IDS.size,
+                        )
+                        else -> stringResource(R.string.gateway_appverse_detail)
+                    },
+                    connected = gatewayConnected,
+                    onClick = { gatewayFor = provider },
+                )
             }
 
             Text(
@@ -335,6 +366,20 @@ fun ProvidersScreen(
             },
         )
     }
+
+    gatewayFor?.let { provider ->
+        val gateway = state.gateways[provider.id] ?: GatewayConnectState()
+        GatewayDialog(
+            provider = provider,
+            busy = gateway.busy,
+            error = gateway.error,
+            onDismiss = { gatewayFor = null },
+            onSubmit = { key ->
+                onConnectGateway(provider.id, key)
+                gatewayFor = null
+            },
+        )
+    }
 }
 
 /**
@@ -426,6 +471,90 @@ private fun KenariDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel), color = colors.onSurfaceMuted) }
+        },
+    )
+}
+
+/**
+ * One key per gateway. Submitting loads the model list, validates the key with a
+ * one-token completion, writes the provider, and restarts the engine.
+ */
+@Composable
+private fun GatewayDialog(
+    provider: GatewayCatalog.Provider,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit,
+) {
+    val colors = OpenCodeTheme.colors
+    val spacing = OpenCodeTheme.tokens.spacing
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var key by remember { mutableStateOf("") }
+
+    LocalizedAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(R.string.gateway_title, provider.name),
+                style = OpenCodeTypography.title,
+                color = colors.onSurface,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text(
+                    stringResource(R.string.gateway_body, provider.name),
+                    style = OpenCodeTypography.bodySmall,
+                    color = colors.onSurfaceMuted,
+                )
+                if (provider.unlimitedOnly) {
+                    Text(
+                        stringResource(R.string.gateway_unlimited_note),
+                        style = OpenCodeTypography.bodySmall,
+                        color = colors.onSurfaceMuted,
+                    )
+                }
+                FormField(
+                    label = stringResource(R.string.gateway_key),
+                    placeholder = provider.keyHint,
+                    value = key,
+                    singleLine = true,
+                    secret = true,
+                ) { key = it }
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(provider.keyPageURL))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.gateway_get_key, provider.name), color = colors.accent)
+                }
+                if (error != null) {
+                    Text(error, style = OpenCodeTypography.bodySmall, color = colors.danger)
+                }
+                if (busy) {
+                    Text(
+                        stringResource(R.string.gateway_connecting),
+                        style = OpenCodeTypography.bodySmall,
+                        color = colors.warning,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSubmit(key) }, enabled = key.isNotBlank() && !busy) {
+                Text(stringResource(R.string.gateway_connect), color = colors.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel), color = colors.onSurfaceMuted)
+            }
         },
     )
 }

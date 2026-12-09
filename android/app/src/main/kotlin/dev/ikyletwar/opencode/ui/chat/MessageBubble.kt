@@ -168,6 +168,7 @@ fun MessageBubble(
                     MarkdownText(markdown = markdown)
                 }
             }
+            if (!streaming) OutputAttachments(markdown)
             if (showActions && markdown.isNotEmpty() && !streaming) ReplyActions(markdown)
         }
 

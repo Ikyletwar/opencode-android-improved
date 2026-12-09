@@ -72,6 +72,8 @@ internal sealed interface Screen {
     data object About : Screen
     data object Mcp : Screen
     data object Device : Screen
+    data object Instruction : Screen
+    data object SavedInfo : Screen
 }
 
 /**
@@ -84,7 +86,7 @@ internal sealed interface Screen {
 internal fun Screen.parent(): Screen = when (this) {
     is Screen.FileView, Screen.DiffList -> Screen.Files
     is Screen.Diff -> Screen.DiffList
-    Screen.Providers, Screen.About, Screen.Mcp, Screen.Device -> Screen.Settings
+    Screen.Providers, Screen.About, Screen.Mcp, Screen.Device, Screen.Instruction, Screen.SavedInfo -> Screen.Settings
     else -> Screen.Chat
 }
 
@@ -325,6 +327,18 @@ fun OpenCodeApp(app: OpenCodeApplication) {
                 onAbout = { screen = Screen.About },
                 onMcp = { screen = Screen.Mcp },
                 onDevice = { screen = Screen.Device },
+                onInstruction = { screen = Screen.Instruction },
+                onSavedInfo = { screen = Screen.SavedInfo },
+            )
+
+            Screen.Instruction -> dev.ikyletwar.opencode.ui.settings.InstructionScreen(
+                app = app,
+                onBack = { screen = Screen.Settings },
+            )
+
+            Screen.SavedInfo -> dev.ikyletwar.opencode.ui.settings.SavedInfoScreen(
+                app = app,
+                onBack = { screen = Screen.Settings },
             )
 
             Screen.Mcp -> McpScreen(
@@ -356,6 +370,7 @@ fun OpenCodeApp(app: OpenCodeApplication) {
                 onDeleteCredential = providersViewModel::deleteCredential,
                 onReplaceCredential = providersViewModel::replaceCredential,
                 onConnectKenari = providersViewModel::connectKenari,
+                onConnectGateway = providersViewModel::connectGateway,
             )
 
             Screen.Diagnostics -> DiagnosticsScreen(

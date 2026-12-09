@@ -13,7 +13,20 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.widget.Toast
 import android.media.RingtoneManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -49,6 +62,8 @@ class DeviceActionException(message: String) : Exception(message)
 class DeviceActions(private val context: Context) {
 
     private val packageManager: PackageManager get() = context.packageManager
+    private val files = DeviceFileActions()
+    private val system = DeviceSystemActions(context)
 
     suspend fun execute(tool: String, args: JSONObject): String = when (tool) {
         "open_app" -> openApp(args.requireString("app"), args.optString("url").ifBlank { null })
@@ -73,6 +88,27 @@ class DeviceActions(private val context: Context) {
         "notify" -> notify(args.requireString("title"), args.optString("text"))
         "open_settings" -> openSettings(args.requireString("section"))
         "shell" -> shell(args.requireString("command"), args.optInt("timeout_ms", 10_000))
+        "capabilities" -> capabilities()
+        "file_list" -> files.list(args)
+        "file_stat" -> files.stat(args.requireString("path"))
+        "file_read" -> files.read(args)
+        "file_write" -> files.write(args)
+        "file_edit" -> files.edit(args)
+        "file_mkdir" -> files.mkdir(args)
+        "file_move" -> files.move(args)
+        "file_copy" -> files.copy(args)
+        "file_delete" -> files.delete(args)
+        "file_search" -> files.search(args)
+        "file_hash" -> files.hash(args)
+        "volume" -> system.volume(args)
+        "torch" -> system.torch(args)
+        "clipboard" -> system.clipboard(args)
+        "media_key" -> system.mediaKey(args)
+        "toast" -> system.toast(args.requireString("text"))
+        "vibrate" -> system.vibrate(args.optInt("ms", 200))
+        "send_intent" -> system.sendIntent(args)
+        "app_uninstall" -> system.uninstall(args.requireString("package"))
+        "app_details" -> system.appDetails(args.requireString("package"))
         else -> throw DeviceActionException("Unknown device tool: $tool")
     }
 
@@ -352,6 +388,43 @@ class DeviceActions(private val context: Context) {
         .put("exactAlarms", canScheduleExact())
         .put("overlay", Settings.canDrawOverlays(context))
         .put("accessibility", DeviceAccessibility.isEnabled(context))
+        .put("root", dev.ikyletwar.opencode.code.CodeRuntime(
+            File(File(context.filesDir, "engine"), "tools/bin"), context.filesDir,
+        ).su() != null)
+        .put("qjs", dev.ikyletwar.opencode.code.CodeRuntime(
+            File(engineEnvironmentRoot(), "tools/bin"), context.filesDir,
+        ).qjs() != null)
+        .put("screenshot", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && DeviceAccessibility.isEnabled(context))
+
+    private fun engineEnvironmentRoot(): String =
+        File(context.filesDir, "engine").absolutePath
+
+    private fun capabilities(): String {
+        val perms = permissionStatus()
+        val runtime = dev.ikyletwar.opencode.code.CodeRuntime(
+            File(engineEnvironmentRoot(), "tools/bin"), context.filesDir,
+        )
+        return JSONObject()
+            .put("android", JSONObject()
+                .put("model", Build.MODEL)
+                .put("sdk", Build.VERSION.SDK_INT)
+                .put("abis", JSONArray(Build.SUPPORTED_ABIS.toList())))
+            .put("permissions", perms)
+            .put("runtimes", JSONObject()
+                .put("qjs", runtime.qjs()?.absolutePath ?: JSONObject.NULL)
+                .put("shell", File("/system/bin/sh").absolutePath)
+                .put("su", runtime.su()?.absolutePath ?: JSONObject.NULL)
+                .put("python", runtime.resolveTool("python")?.absolutePath ?: JSONObject.NULL)
+                .put("node", runtime.resolveTool("node")?.absolutePath ?: JSONObject.NULL))
+            .put("limits", JSONObject()
+                .put("readMaxBytes", dev.ikyletwar.opencode.device.HostFiles.MAX_READ)
+                .put("writeMaxBytes", dev.ikyletwar.opencode.device.HostFiles.MAX_WRITE)
+                .put("listMax", dev.ikyletwar.opencode.device.HostFiles.MAX_LIST)
+                .put("searchMaxResults", dev.ikyletwar.opencode.device.HostFiles.MAX_SEARCH_RESULTS))
+            .put("notes", "Android 11+ denies /sdcard/Android/data/<other app> even with all-files; " +
+                "/data/data/<other app> needs root. Screenshot needs Android 11+ and the accessibility service.")
+            .toString(2)
+    }
 
     private fun allFiles(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()

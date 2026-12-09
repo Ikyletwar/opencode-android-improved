@@ -54,8 +54,45 @@ class DeviceConfigTest {
     }
 
     @Test
-    fun `default model uses the engine's providerID model shape`() {
+    fun `prefix permissions merge without dropping each other or user rules`() {
         val home = home()
+        File(home, "opencode").mkdirs()
+        file(home).writeText(
+            """{"permissions":[{"action":"bash","resource":"*","effect":"deny"}]}""",
+        )
+        val store = EngineConfigStore(home)
+
+        store.setPermission("android_*", true)
+        store.setPermission("android_ui_*", true)
+        store.setPermission("code_*", true)
+        val rules = JSONObject(file(home).readText()).getJSONArray("permissions")
+        val actions = (0 until rules.length()).map { rules.getJSONObject(it).getString("action") }
+        assertEquals(listOf("bash", "android_*", "android_ui_*", "code_*"), actions)
+
+        store.setPermission("code_*", false)
+        val after = JSONObject(file(home).readText()).getJSONArray("permissions")
+        assertEquals(
+            listOf("bash", "android_*", "android_ui_*"),
+            (0 until after.length()).map { after.getJSONObject(it).getString("action") },
+        )
+    }
+
+    @Test
+    fun `root permission is never auto-allowed`() {
+        val home = home()
+        val store = EngineConfigStore(home)
+        try {
+            store.setPermission("root_*", true)
+            org.junit.Assert.fail("root_* must be rejected")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("root"))
+        }
+        // No config file should have been written by the rejected call.
+        assertTrue(!file(home).exists())
+    }
+
+    @Test
+    fun `default model uses the engine's providerID model shape`() {
         val store = EngineConfigStore(home)
         store.setDefaultModel("kenari", "deepseek-v4-1-flash")
 

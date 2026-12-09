@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 
 /**
@@ -28,8 +29,11 @@ android {
         versionCode = 8
         versionName = "0.2.3"
 
-        // ABI selection lives in `splits` below: declaring `ndk.abiFilters` as well
-        // is a hard configuration error in AGP 8.
+        // Chaquopy requires abiFilters, which is mutually exclusive with `splits.abi`
+        // in AGP 8. The Python runtime ships arm64-v8a only, so the APK is arm64-only.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     signingConfigs {
@@ -70,26 +74,6 @@ android {
         compose = true
     }
 
-    /**
-     * One APK per ABI, because each carries its own ~217 MB engine.
-     *
-     * A universal APK would be ~340 MB. Play Store limits are irrelevant here (see
-     * the distribution decision in `handoff.md` §3), but an APK that size is
-     * painful to download and update over Obtainium. Splitting also keeps the
-     * emulator-only x86_64 build out of arm64 users' downloads.
-     *
-     * `isUniversalApk = false` matters: without it AGP also emits a combined APK,
-     * which defeats the point.
-     */
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "x86_64")
-            isUniversalApk = false
-        }
-    }
-
     // The engine binary is shipped as a native library so Android extracts it to
     // nativeLibraryDir, the only exec-allowed location since API 29.
     packaging {
@@ -111,6 +95,35 @@ android {
     }
 }
 
+/**
+ * Python code interpreter (Chaquopy).
+ *
+ * Python 3.11 as requested. Only the packages needed by the `python_*` MCP tools
+ * are bundled; the interpreter itself is arm64-v8a only, matching `abiFilters`.
+ */
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("python-docx")
+            install("openpyxl")
+            install("python-pptx")
+            install("fpdf2")
+            install("pypdf")
+            install("sympy")
+            install("numpy")
+            install("tabulate")
+            install("python-dateutil")
+            install("matplotlib")
+            install("pillow")
+            install("qrcode")
+            install("requests")
+            install("beautifulsoup4")
+            install("markdown")
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core:engine"))
     implementation(project(":core:design"))
@@ -121,12 +134,19 @@ dependencies {
     // coroutines to consumers, and the activity uses CoroutineScope and Flow.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Article extraction for the web_* tools: Jsoup parses the page, the registry
+    // turns the chosen container into Markdown. Small and reflection-free.
+    implementation("org.jsoup:jsoup:1.18.3")
+
     // Compose host for the activity. Versions come from the BOM that :core:design
     // exports, so they stay aligned with the design system.
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.8.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
+
+    // FileProvider for opening and sharing generated Python output.
+    implementation("androidx.core:core-ktx:1.13.1")
 
     testImplementation("junit:junit:4.13.2")
     // The API DTOs are @Serializable; decoding them in a test needs the runtime on

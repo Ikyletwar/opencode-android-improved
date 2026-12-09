@@ -20,6 +20,7 @@ a physical device** — see "Known gaps" at the end.
 | rustup + targets | 1.99.1, `aarch64-linux-android` + `x86_64-linux-android` | builds `rg` |
 | Git for Windows | 2.49 | provides `sh`, `sed`, `awk` for git's Makefile |
 | Python | 3.11 | optional, for `elfcheck.py` |
+| CMake + Ninja | from Android SDK | builds quickjs-ng; optional, only for `code_run_js` |
 
 Gradle is not installed system-wide; the repository pins its own copy at
 `.cache/gradle/gradle-8.14`.
@@ -113,7 +114,22 @@ Both are stripped afterwards: git goes 19 MB → 3.7 MB, rg 31 MB → 4.7 MB.
 The script hard-fails if any produced ELF has the wrong `e_machine` or a
 `PT_LOAD` segment below `0x4000` alignment.
 
-### 3. Stage into `jniLibs`
+### 3. QuickJS (`qjs`, optional)
+
+```powershell
+.\script\android\build-qjs.ps1             # both ABIs
+.\script\android\build-qjs.ps1 -Abi arm64-v8a
+```
+
+Output: `.cache/qjs/<abi>/qjs`. First run fetches quickjs-ng and builds it with
+NDK 29 + Ninja. The script hard-fails on wrong `e_machine` or `PT_LOAD` alignment
+below `0x4000`. If it is not run, the APK simply ships without `libqjs.so` and
+`code_run_js` returns an honest `isError` (see PRD §3).
+
+```
+```
+
+### 4. Stage into `jniLibs`
 
 ```powershell
 .\script\android\stage-engine.ps1 -Abi arm64-v8a `
@@ -125,9 +141,11 @@ The script hard-fails if any produced ELF has the wrong `e_machine` or a
     -ToolsDir .cache\tools\x86_64
 ```
 
-This copies `libopencode.so`, `libgit.so`, `librg.so` and verifies all three for
-architecture and 16 KB alignment. Omitting `-ToolsDir` is allowed but warns: the
-APK then ships without git/rg and VCS plus ripgrep-backed search stay broken.
+This copies `libopencode.so`, `libgit.so`, `librg.so` and (when built) `libqjs.so`,
+and verifies each for architecture and 16 KB alignment. Omitting `-ToolsDir` is allowed but warns:
+the APK then ships without git/rg and VCS plus ripgrep-backed search stay broken. A missing
+qjs binary is likewise only a warning: `code_run_js` reports the missing interpreter instead of
+pretending it exists.
 
 ### 4. Build the APKs
 

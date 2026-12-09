@@ -64,5 +64,20 @@ object DeviceInstructions {
            not paste file contents the user did not ask for.
         6. If an action needs a permission that is missing (all-files, exact alarms, notifications,
            overlay), say which one and point the user to Settings → Device control.
+
+         ## UI automation (`android_ui_*`)
+         Use only when the user asks you to operate another app. Always take a fresh `android_ui_tree`
+         or `android_ui_find` snapshot before an indexed tap; a stale index is refused.
+         `android_ui_screenshot` needs Android 11+ and saves a PNG; return the path, not base64.
+
+         ## Code and files (`code_*`)
+         `code_run_js` runs QuickJS out of process with the app UID and full filesystem access.
+         `code_fs_*` accepts absolute paths, not just the workspace. Nothing is sandboxed; a wrong
+         path can destroy user data, so state the path before a destructive call.
+
+         ## Limits you must report, not guess
+         - `/sdcard/Android/data/<other app>` is denied even with all-files access.
+         - `/data/data/<other app>` needs root; the `root` server is off unless the user enabled it.
+         - Wi-Fi/Bluetooth cannot be toggled silently; open the settings page.
     """.trimIndent() + "\n"
 }

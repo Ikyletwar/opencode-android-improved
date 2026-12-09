@@ -306,6 +306,7 @@ fun ChatScreen(
                 busy = state.busy,
                 enabled = state.workspaceReady,
                 modifier = Modifier.navigationBarsPadding(),
+                workspacePath = state.workspacePath,
                 controls = {
                     // The newest completed turn decides how full the context window is,
                     // and its own model provides the limit; the ring rides on the chip.

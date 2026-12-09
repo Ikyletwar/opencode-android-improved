@@ -232,6 +232,20 @@
     <string name="kenari_connect">Hubungkan</string>
     <string name="kenari_connecting">Memeriksa kunci…</string>
 
+    <!-- Gateway AppVerse dan TokenPortal -->
+    <string name="gateway_section">Gateway AI</string>
+    <string name="gateway_checking">Memeriksa kunci dan memuat model…</string>
+    <string name="gateway_connected_detail">%1$s · ketuk untuk menyambung ulang</string>
+    <string name="gateway_appverse_detail">Semua model di ai.appverse.id · butuh kunci gateway</string>
+    <string name="gateway_tokenportal_detail">Hanya %1$d model paket Unlimited · tokenportal.id</string>
+    <string name="gateway_title">Hubungkan %1$s</string>
+    <string name="gateway_body">%1$s kompatibel dengan OpenAI. Kunci diperiksa dan daftar model dimuat sebelum mesin dimulai ulang.</string>
+    <string name="gateway_unlimited_note">Hanya model yang termasuk paket Unlimited bulanan yang didaftarkan.</string>
+    <string name="gateway_key">Kunci API</string>
+    <string name="gateway_get_key">Dapatkan kunci di %1$s</string>
+    <string name="gateway_connect">Hubungkan</string>
+    <string name="gateway_connecting">Memeriksa kunci…</string>
+
     <!-- Kendali perangkat -->
     <string name="device_title">Kendali perangkat</string>
     <string name="device_intro">Agen mendapat alat bernama android_*: buka app, cari di web, pasang alarm, periksa package dan /sdcard. Semua berjalan dengan izin aplikasi ini, bukan root.</string>
@@ -246,6 +260,25 @@
     <string name="device_connecting">Menyambungkan…</string>
     <string name="device_disconnected">Belum tersambung</string>
     <string name="device_last_error">Error terakhir</string>
+    <string name="device_section_servers">Server host</string>
+    <string name="device_server_android">Android</string>
+    <string name="device_server_ui">Otomasi UI</string>
+    <string name="device_server_code">Interpreter kode</string>
+    <string name="device_server_root">Root (opsional)</string>
+    <string name="device_server_web">Riset web</string>
+    <string name="device_server_not_available">tidak tersedia</string>
+    <string name="device_ui_enabled_title">Server otomasi UI</string>
+    <string name="device_ui_enabled_body">Pasang alat android_ui_* (ketuk, geser, screenshot). Default mati; layanan harus diaktifkan di Aksesibilitas.</string>
+    <string name="device_code_enabled_title">Server kode</string>
+    <string name="device_code_enabled_body">Pasang alat code_* (shell, file, JavaScript). Default mati; tidak ada sandbox.</string>
+    <string name="device_web_enabled_title">Riset web</string>
+    <string name="device_web_enabled_body">Pasang alat web_*: cari di internet, baca halaman apa pun, cari berita. Gratis tanpa API key; berjalan di dalam app.</string>
+    <string name="device_ui_trusted_title">Percayai alat UI</string>
+    <string name="device_ui_trusted_body">Izinkan alat android_ui_* tanpa prompt izin. Hanya jika kamu percaya model mengendalikan app lain.</string>
+    <string name="device_code_trusted_title">Percayai alat kode</string>
+    <string name="device_code_trusted_body">Izinkan alat code_* tanpa prompt izin. Alat ini bisa baca/tulis di luar workspace.</string>
+    <string name="device_web_trusted_title">Percayai alat web</string>
+    <string name="device_web_trusted_body">Jalankan alat web_* tanpa prompt izin. Hanya mengambil halaman publik dan tautan yang kamu berikan.</string>
     <string name="device_section_permissions">Izin</string>
     <string name="device_perm_files">Akses semua file</string>
     <string name="device_perm_notifications">Notifikasi</string>
@@ -254,13 +287,20 @@
     <string name="device_perm_accessibility">Layanan aksesibilitas</string>
     <string name="device_perm_granted">Diberikan</string>
     <string name="device_perm_missing">Ketuk untuk memberi</string>
+    <string name="device_accessibility_description">Layanan aksesibilitas OpenCode</string>
     <string name="device_permission_note">Akses semua file diperlukan untuk /sdcard. Alarm presisi memasang timer tanpa membuka Clock. Tampil di atas app lain membantu agen membuka app saat OpenCode di latar belakang. Aksesibilitas hanya perlu untuk mengetuk atau mengetik di dalam app lain.</string>
     <string name="device_section_tests">Uji tanpa model</string>
     <string name="device_test_chrome">Buka Chrome</string>
     <string name="device_test_search">Cari Wikipedia</string>
+    <string name="device_test_web_search">Cari web: OpenCode</string>
+    <string name="device_test_web_read">Baca example.com</string>
+    <string name="device_test_web_news">Berita web: Android</string>
     <string name="device_test_timer">Pasang timer 60 detik</string>
     <string name="device_test_info">Tampilkan info perangkat</string>
     <string name="device_test_storage">Daftar /sdcard</string>
+    <string name="device_test_ui_tree">Baca pohon UI</string>
+    <string name="device_test_run_js">Jalankan JavaScript (1+1)</string>
+    <string name="device_test_fs_list">Daftar /sdcard (kode)</string>
     <string name="device_section_output">Hasil</string>
     <string name="device_limits">Android tidak mengizinkan app biasa mengetik di app lain, mematikan Wi-Fi diam-diam, atau menyuntik sentuhan tanpa layanan aksesibilitas. Pakai URL dan pintasan pencarian untuk itu; agen akan bilang saat butuh aksesibilitas.</string>
 

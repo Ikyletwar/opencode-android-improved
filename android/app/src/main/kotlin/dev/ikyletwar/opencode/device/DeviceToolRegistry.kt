@@ -1,5 +1,8 @@
 package dev.ikyletwar.opencode.device
 
+import dev.ikyletwar.opencode.mcp.HostResult
+import dev.ikyletwar.opencode.mcp.HostTool
+import dev.ikyletwar.opencode.mcp.HostToolSource
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -10,7 +13,7 @@ import org.json.JSONObject
  * server name, so `open_app` reaches the model as `android_open_app`, which is also
  * the permission action the user sees.
  */
-class DeviceToolRegistry(private val actions: DeviceActions) {
+class DeviceToolRegistry(private val actions: DeviceActions) : HostToolSource {
 
     data class Tool(
         val name: String,
@@ -19,31 +22,37 @@ class DeviceToolRegistry(private val actions: DeviceActions) {
         val required: List<String> = emptyList(),
     )
 
+    @Deprecated("Use HostResult from mcp package", ReplaceWith("HostResult(text, isError)"))
     data class Result(val text: String, val isError: Boolean = false)
 
-    suspend fun call(name: String, args: JSONObject): Result {
+    override suspend fun call(name: String, args: JSONObject): HostResult {
         val tool = TOOLS.firstOrNull { it.name == name }
-            ?: return Result("Unknown device tool: $name", isError = true)
+            ?: return HostResult("Unknown device tool: $name", isError = true)
         return try {
-            Result(actions.execute(tool.name, args))
+            HostResult(actions.execute(tool.name, args))
         } catch (e: DeviceActionException) {
-            Result(e.message ?: "Device action failed", isError = true)
+            HostResult(e.message ?: "Device action failed", isError = true)
         } catch (e: SecurityException) {
-            Result("Android denied the action: ${e.message}", isError = true)
+            HostResult("Android denied the action: ${e.message}", isError = true)
         } catch (e: Exception) {
-            Result("Device action failed: ${e.message ?: e.javaClass.simpleName}", isError = true)
+            HostResult("Device action failed: ${e.message ?: e.javaClass.simpleName}", isError = true)
         }
     }
 
+    @Deprecated("Generic bridge builds schemas from list()", ReplaceWith("list()"))
     fun listJson(): JSONArray = JSONArray().apply {
-        TOOLS.forEach { tool ->
+        list().forEach { tool ->
             put(
                 JSONObject()
                     .put("name", tool.name)
                     .put("description", tool.description)
-                    .put("inputSchema", schema(tool)),
+                    .put("inputSchema", tool.schema),
             )
         }
+    }
+
+    override fun list(): List<HostTool> = TOOLS.map { tool ->
+        HostTool(tool.name, tool.description, schema(tool), tool.required)
     }
 
     private fun schema(tool: Tool): JSONObject = JSONObject()
@@ -177,6 +186,90 @@ class DeviceToolRegistry(private val actions: DeviceActions) {
                     .put("timeout_ms", integer("Timeout in milliseconds, max 30000; default 10000.")),
                 required = listOf("command"),
             ),
+            Tool(name = "capabilities",
+                description = "Report real device capabilities: all-files, accessibility, exact alarm, overlay, " +
+                    "screenshot API, su, qjs, python and node. Never guesses a missing runtime.",
+                input = JSONObject()),
+            Tool(name = "file_list", description = "List an absolute directory with metadata; bounded to 2000 entries.",
+                input = JSONObject()
+                    .put("path", string("Absolute directory path."))
+                    .put("recursive", bool("Walk subdirectories."))
+                    .put("depth", integer("Max recursion depth."))
+                    .put("limit", integer("Max entries."))
+                    .put("hidden", bool("Include dotfiles.")),
+                required = listOf("path")),
+            Tool(name = "file_stat", description = "Report canonical path, mode, uid/gid, mtime and symlink target.",
+                input = JSONObject().put("path", string("Absolute path.")), required = listOf("path")),
+            Tool(name = "file_read", description = "Read up to 256 KB as UTF-8 or base64 from an absolute path.",
+                input = JSONObject()
+                    .put("path", string("Absolute path."))
+                    .put("offset", integer("Byte offset."))
+                    .put("max_bytes", integer("Max bytes, capped at 262144."))
+                    .put("encoding", string("utf8 or base64.")),
+                required = listOf("path")),
+            Tool(name = "file_write", description = "Write up to 2 MB to an absolute path. Creates parents when create_dirs=true.",
+                input = JSONObject()
+                    .put("path", string("Absolute path."))
+                    .put("content", string("Content to write."))
+                    .put("mode", string("overwrite or append."))
+                    .put("create_dirs", bool("Create missing parent directories."))
+                    .put("backup", bool("Create a .bak before overwriting.")),
+                required = listOf("path", "content")),
+            Tool(name = "file_edit", description = "Exact string replacement in a file, with an automatic .bak backup.",
+                input = JSONObject()
+                    .put("path", string("Absolute path."))
+                    .put("old", string("Exact text to replace."))
+                    .put("new", string("Replacement text."))
+                    .put("count", integer("Max replacements; -1 means all.")),
+                required = listOf("path", "old", "new")),
+            Tool(name = "file_mkdir", description = "Create a directory; idempotent.",
+                input = JSONObject().put("path", string("Absolute path.")).put("parents", bool("Create parents.")),
+                required = listOf("path")),
+            Tool(name = "file_move", description = "Move a file canonically; cross-device moves are rejected without fallback.",
+                input = JSONObject().put("from", string("Source path.")).put("to", string("Target path."))
+                    .put("overwrite", bool("Replace existing target.")),
+                required = listOf("from", "to")),
+            Tool(name = "file_copy", description = "Copy a file (max 2 MB) to an absolute path.",
+                input = JSONObject().put("from", string("Source path.")).put("to", string("Target path."))
+                    .put("overwrite", bool("Replace existing target.")),
+                required = listOf("from", "to")),
+            Tool(name = "file_delete", description = "Delete a file or directory; directories require recursive=true.",
+                input = JSONObject().put("path", string("Absolute path.")).put("recursive", bool("Required for directories.")),
+                required = listOf("path")),
+            Tool(name = "file_search", description = "Bounded BFS search by name glob and/or content regex.",
+                input = JSONObject().put("root", string("Absolute root."))
+                    .put("name_glob", string("Glob such as *.kt."))
+                    .put("content_regex", string("Regex over files up to 5 MB."))
+                    .put("limit", integer("Max results, capped at 200.")),
+                required = listOf("root")),
+            Tool(name = "file_hash", description = "Hash a file with md5, sha1 or sha256.",
+                input = JSONObject().put("path", string("Absolute path.")).put("algo", string("md5, sha1 or sha256.")),
+                required = listOf("path")),
+            Tool(name = "volume", description = "Read or change an audio stream volume, or mute it. DND needs policy access.",
+                input = JSONObject().put("stream", string("music, ring, alarm, notification, call or system."))
+                    .put("level", integer("New level.")).put("mute", bool("Mute or unmute."))),
+            Tool(name = "torch", description = "Toggle the camera flash when FLASH_INFO_AVAILABLE is true.",
+                input = JSONObject().put("on", bool("Turn the torch on (default true)."))),
+            Tool(name = "clipboard", description = "Get or set the clipboard. Reading only works while the app is foregrounded.",
+                input = JSONObject().put("action", string("get or set.")).put("text", string("Text for set.")),
+                required = listOf("action")),
+            Tool(name = "media_key", description = "Dispatch a media key to active sessions: play_pause, next, prev.",
+                input = JSONObject().put("key", string("play_pause, next or prev.")), required = listOf("key")),
+            Tool(name = "toast", description = "Show a short toast on the device.",
+                input = JSONObject().put("text", string("Message to display.")), required = listOf("text")),
+            Tool(name = "vibrate", description = "Vibrate the device for a bounded duration.",
+                input = JSONObject().put("ms", integer("Duration 50–10000 ms."))),
+            Tool(name = "send_intent", description = "Start an activity with an explicit package or component. Protected actions are rejected.",
+                input = JSONObject().put("action", string("Intent action."))
+                    .put("package", string("Explicit target package."))
+                    .put("component", string("Explicit component name."))
+                    .put("data", string("Data URI."))
+                    .put("extras", JSONObject().put("type", "object").put("description", "Extra key/value pairs."))
+                    .put("flags", integer("Intent flags."))),
+            Tool(name = "app_uninstall", description = "Open the system uninstall dialog; never removes a package silently.",
+                input = JSONObject().put("package", string("Package to uninstall.")), required = listOf("package")),
+            Tool(name = "app_details", description = "Open the system App info page for a package.",
+                input = JSONObject().put("package", string("Package name.")), required = listOf("package")),
         )
     }
 }

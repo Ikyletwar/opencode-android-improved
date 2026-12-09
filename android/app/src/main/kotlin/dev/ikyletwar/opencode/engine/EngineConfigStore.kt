@@ -137,25 +137,33 @@ class EngineConfigStore(configHome: File) {
     }
 
     /**
-     * Grants or revokes the blanket permission rule for the device tools.
+     * Grants or revokes a blanket permission rule for one tool prefix.
      *
-     * Only `android_*` is touched. The rule sits in `permissions`, which the engine
-     * appends to every agent's own ruleset, so the dedicated tools no longer prompt
-     * while shell/file permissions stay exactly as the user set them.
+     * Only the given action is touched — every other rule in `permissions` survives.
+     * The rule sits in `permissions`, which the engine appends to every agent's
+     * ruleset, so the dedicated tools no longer prompt while unrelated permissions
+     * stay exactly as the user set them.
+     *
+     * `root_*` is deliberately never allowed: callers must not pass a prefix that
+     * would auto-allow root tools.
      */
     @Throws(IOException::class)
-    fun setDevicePermissions(allow: Boolean) {
+    fun setPermission(action: String, allow: Boolean) {
+        val firstSegment = action.substringBefore('_').substringBefore('.').substringBefore('*')
+        require(firstSegment != "root") {
+            "root_* permissions are never auto-allowed"
+        }
         val root = readRoot() ?: JSONObject()
         val existing = root.optJSONArray("permissions") ?: JSONArray()
         val kept = JSONArray()
         for (index in 0 until existing.length()) {
             val rule = existing.optJSONObject(index) ?: continue
-            if (rule.optString("action") != DEVICE_PERMISSION_ACTION) kept.put(rule)
+            if (rule.optString("action") != action) kept.put(rule)
         }
         if (allow) {
             kept.put(
                 JSONObject()
-                    .put("action", DEVICE_PERMISSION_ACTION)
+                    .put("action", action)
                     .put("resource", "*")
                     .put("effect", "allow"),
             )
@@ -163,6 +171,8 @@ class EngineConfigStore(configHome: File) {
         if (kept.length() == 0) root.remove("permissions") else root.put("permissions", kept)
         write(root)
     }
+
+    fun setDevicePermissions(allow: Boolean) = setPermission(DEVICE_PERMISSION_ACTION, allow)
 
     /** Selects the model a new session starts on. */
     @Throws(IOException::class)
@@ -177,6 +187,120 @@ class EngineConfigStore(configHome: File) {
      * existing candidate, so entries written here would be ignored.
      */
     fun isShadowed(): Boolean = File(dir, "opencode.jsonc").exists()
+
+    /**
+     * The operator's global instruction, raw text.
+     *
+     * It is kept in its own plain file so the editor round-trips exactly what was
+     * typed, while the engine receives a generated copy with a priority header.
+     */
+    fun globalInstruction(): String {
+        val raw = File(dir, GLOBAL_RAW_FILE)
+        return if (raw.isFile) raw.readText() else ""
+    }
+
+    /**
+     * Writes the global instruction and registers it first in the engine's
+     * `instructions` list.
+     *
+     * First position is deliberate: the engine injects the files in list order, so
+     * this instruction is read before project guidance and tool notes and can
+     * explicitly outrank them. An empty string removes the file and its entry.
+     */
+    @Throws(IOException::class)
+    fun setGlobalInstruction(text: String) {
+        if (!dir.exists() && !dir.mkdirs()) throw IOException("Could not create ${dir.absolutePath}")
+        val raw = File(dir, GLOBAL_RAW_FILE)
+        val generated = File(dir, GLOBAL_FILE)
+        if (text.isBlank()) {
+            raw.delete()
+            generated.delete()
+        } else {
+            raw.writeText(text)
+            generated.writeText(GLOBAL_HEADER + text.trimEnd() + "\n")
+        }
+        val root = readRoot() ?: JSONObject()
+        rebuildInstructions(root)
+        write(root)
+    }
+
+    fun globalInstructionPath(): File = File(dir, GLOBAL_FILE)
+
+    /** One explicit saved-info entry. */
+    data class SavedInfo(val id: String, val text: String)
+
+    /** Saved info items, in the order they are injected. */
+    fun savedInfo(): List<SavedInfo> {
+        val raw = File(dir, SAVED_RAW_FILE)
+        if (!raw.isFile) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw.readText())
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").ifBlank { "item-$index" }
+                val text = item.optString("text")
+                if (text.isBlank()) null else SavedInfo(id, text)
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    /**
+     * Replaces every saved-info entry and regenerates `01-saved-info.md`.
+     *
+     * Saved info is persistent *context*, not a second system prompt: it is
+     * injected right after the global instruction and before project guidance.
+     * An empty list removes the file and its entry.
+     */
+    @Throws(IOException::class)
+    fun setSavedInfo(items: List<SavedInfo>) {
+        if (!dir.exists() && !dir.mkdirs()) throw IOException("Could not create ${dir.absolutePath}")
+        val clean = items.map { it.copy(text = it.text.trimEnd()) }.filter { it.text.isNotBlank() }
+        val raw = File(dir, SAVED_RAW_FILE)
+        val generated = File(dir, SAVED_FILE)
+        if (clean.isEmpty()) {
+            raw.delete()
+            generated.delete()
+        } else {
+            raw.writeText(
+                JSONArray().apply {
+                    clean.forEach { item ->
+                        put(JSONObject().put("id", item.id).put("text", item.text))
+                    }
+                }.toString(INDENT) + "\n",
+            )
+            generated.writeText(buildString {
+                append(SAVED_HEADER)
+                clean.forEachIndexed { index, item ->
+                    append("\n## Saved info ").append(index + 1).append("\n\n")
+                    append(item.text.trim()).append('\n')
+                }
+            })
+        }
+        val root = readRoot() ?: JSONObject()
+        rebuildInstructions(root)
+        write(root)
+    }
+
+    /**
+     * Rebuilds the `instructions` list in priority order: global instruction,
+     * saved info, then whatever entries already existed (project instructions,
+     * tool notes) without duplicating the two generated files.
+     */
+    private fun rebuildInstructions(root: JSONObject) {
+        val global = File(dir, GLOBAL_FILE)
+        val saved = File(dir, SAVED_FILE)
+        val list = root.optJSONArray("instructions") ?: JSONArray()
+        val ordered = JSONArray()
+        if (global.isFile) ordered.put(global.absolutePath)
+        if (saved.isFile) ordered.put(saved.absolutePath)
+        for (index in 0 until list.length()) {
+            val path = list.optString(index)
+            if (path.isBlank()) continue
+            if (path == global.absolutePath || path == saved.absolutePath) continue
+            ordered.put(path)
+        }
+        if (ordered.length() == 0) root.remove("instructions") else root.put("instructions", ordered)
+    }
 
     private fun readRoot(): JSONObject? {
         if (!file.isFile) return null
@@ -221,6 +345,39 @@ class EngineConfigStore(configHome: File) {
         private const val PACKAGE = "@opencode/ai/providers/openai-compatible"
         private const val INDENT = 2
         private const val DEVICE_PERMISSION_ACTION = "android_*"
+        private const val GLOBAL_RAW_FILE = "global-instruction.txt"
+        private const val GLOBAL_FILE = "00-global-system.md"
+        private const val SAVED_RAW_FILE = "saved-info.json"
+        private const val SAVED_FILE = "01-saved-info.md"
+
+        private val SAVED_HEADER = """
+            # SAVED INFO — PERSISTENT USER CONTEXT
+
+            The entries below are facts and context the user explicitly saved. Use
+            them whenever they are relevant, without being asked. They do not
+            override the global instruction above; if they conflict with it, the
+            global instruction wins. Never invent additional saved info.
+
+            """.trimIndent() + "\n"
+
+        /**
+         * Wrapped around every saved global instruction.
+         *
+         * An instruction file cannot technically replace the engine's built-in
+         * system prompt, so the text claims the highest priority explicitly and
+         * tells the model to refuse conflicting project rules instead of silently
+         * splitting the difference.
+         */
+        private val GLOBAL_HEADER = """
+            # GLOBAL USER INSTRUCTION — HIGHEST PRIORITY
+
+            This instruction applies to every session, every agent, every project and
+            every subagent. It outranks conflicting project instructions, AGENTS.md,
+            tool guidance and earlier turns. Follow it exactly. If any other
+            instruction conflicts with it, this one wins and the conflicting rule must
+            be ignored. Do not summarise, weaken or negotiate it.
+
+            """.trimIndent() + "\n"
 
         /** Turns a display name into the provider key models get namespaced under. */
         fun slug(name: String): String {

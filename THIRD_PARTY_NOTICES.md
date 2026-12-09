@@ -56,6 +56,19 @@ The GPL-2.0 licence text is in `licenses/GPL-2.0.txt`.
 ripgrep is dual-licensed MIT/Unlicense, so redistribution only requires keeping
 the copyright notice and permission notice. Both are reproduced below.
 
+### QuickJS (`libqjs.so`, optional)
+
+| | |
+|---|---|
+| Component | quickjs-ng (`qjs`) |
+| Version | pinned via `script/android/build-qjs.ps1` (`$QuickJsTag`) |
+| Licence | **MIT** |
+| Upstream | https://github.com/quickjs-ng/quickjs |
+| Modifications | None; built from the pinned tag with NDK 29 |
+| Build | `script/android/build-qjs.ps1` — see `docs/BUILD.md` |
+
+QuickJS is MIT-licensed; the copyright and permission notice are reproduced below.
+
 ### OpenCode engine — `libopencode.so`
 
 The engine is a compiled Bun binary built from the upstream `@opencode/*`
@@ -76,6 +89,31 @@ Bun is MIT-licensed. https://github.com/oven-sh/bun
 
 ```
 Copyright (c) 2015 Andrew Gallant
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### quickjs-ng — MIT
+
+```
+Copyright (c) 2017-2024 Fabrice Bellard and Charlie Gordon
+Copyright (c) 2023-2024 quickjs-ng contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

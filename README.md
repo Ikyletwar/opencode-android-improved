@@ -53,10 +53,11 @@ on `127.0.0.1`, and the only network traffic is the call to the model provider *
 | **Survives the swipe** | A foreground service keeps the engine alive when you leave the app or swipe it from recents. |
 | **Two languages, two themes** | English and Indonesian, switchable at runtime without leaving the screen. Dark and light themes. |
 | **Built-in diagnostics** | Engine state, log, runtime paths, and `git`/`rg` self-checks, so release builds can be debugged without `adb`. |
+| **Host MCP servers** | The agent gets three on-device servers: `android_*` (device + files), `android_ui_*` (tap, swipe, screenshot via accessibility) and `code_*` (QuickJS, shell, absolute filesystem, codegen). All off by default except `android_*`; an optional `root_*` server is never auto-allowed. |
 
 ### Not yet
 
-MCP servers, an interactive terminal, LSP, session branching/revert, `git` over https (`clone`/`push`/
+An interactive terminal, LSP, session branching/revert, `git` over https (`clone`/`push`/
 `fetch`), and adaptive tablet layouts. See [`docs/BUILD.md`](docs/BUILD.md#known-gaps) for the
 current list of known gaps.
 
@@ -220,7 +221,8 @@ The app is [MIT](LICENSE). Upstream copyright (c) 2025 opencode is retained.
 
 Bundled third-party binaries carry their own licenses, listed in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md): **git** (GPL-2.0, run as a separate
-executable, source published with each release) and **ripgrep** (MIT).
+executable, source published with each release), **ripgrep** (MIT) and **quickjs-ng** (MIT,
+optional).
 
 ## Credits
 
